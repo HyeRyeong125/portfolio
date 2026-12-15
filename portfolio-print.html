@@ -1,0 +1,902 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>박혜령 — 백엔드 개발자 포트폴리오</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+KR:wght@300;400;500;600&display=swap" rel="stylesheet" />
+    <style>
+        :root {
+            --ink: #111111;
+            --muted: #555555;
+            --faint: #999999;
+            --line: rgba(17,17,17,0.10);
+            --surface: #F6F6F5;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: 'Inter', 'Noto Sans KR', sans-serif;
+            background: #ffffff;
+            color: var(--ink);
+            -webkit-font-smoothing: antialiased;
+        }
+
+        .page {
+            width: 210mm;
+            height: 297mm;
+            padding: 14mm 16mm 12mm;
+            margin: 0 auto;
+            background: #fff;
+            position: relative;
+            overflow: hidden;
+        }
+
+        @media screen {
+            body { background: #DDDDD8; padding: 10mm 0; }
+            .page { box-shadow: 0 4px 32px rgba(0,0,0,0.14); margin-bottom: 8mm; }
+        }
+        @media print {
+            body { background: white; padding: 0; }
+            .page { margin: 0; box-shadow: none; page-break-after: always; }
+            .page:last-child { page-break-after: auto; }
+        }
+
+        /* ── FOOTER ── */
+        .footer {
+            position: absolute;
+            bottom: 7mm;
+            left: 16mm;
+            right: 16mm;
+            display: flex;
+            justify-content: space-between;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 7pt;
+            color: var(--faint);
+            border-top: 0.5px solid var(--line);
+            padding-top: 2.5mm;
+        }
+
+        /* ── LABEL ── */
+        .label {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 7pt;
+            text-transform: uppercase;
+            letter-spacing: 0.11em;
+            color: var(--faint);
+            margin-bottom: 3mm;
+        }
+
+        /* ── TECH CHIPS ── */
+        .chips { display: flex; flex-wrap: wrap; gap: 1.5mm; }
+        .chip {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 7pt;
+            padding: 0.8mm 2.5mm;
+            border-radius: 20px;
+            border: 0.5px solid var(--line);
+            background: var(--surface);
+            color: var(--ink);
+            line-height: 1.6;
+        }
+
+        /* ── CONTRIB ITEM ── */
+        .contrib {
+            display: grid;
+            grid-template-columns: 14px 1fr;
+            gap: 2.5mm;
+            align-items: start;
+            margin-bottom: 2.5mm;
+        }
+        .contrib-num {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 7.5pt;
+            font-weight: 500;
+            color: var(--accent, #111);
+            opacity: 0.4;
+            padding-top: 0.5mm;
+        }
+        .contrib-title { font-size: 8.5pt; font-weight: 500; color: var(--ink); margin-bottom: 0.5mm; }
+        .contrib-body { font-size: 7.5pt; color: var(--muted); line-height: 1.65; }
+
+        /* ── ARCH FLOW ── */
+        .arch-flow {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 1.5mm;
+            margin-bottom: 4mm;
+        }
+        .arch-node {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 7pt;
+            padding: 1mm 2.5mm;
+            border-radius: 5px;
+            border: 0.5px solid var(--line);
+            background: var(--surface);
+            color: var(--ink);
+            line-height: 1.5;
+            white-space: nowrap;
+        }
+        .arch-node.core {
+            background: var(--accent, #111);
+            color: #fff;
+            border-color: transparent;
+        }
+        .arch-arr {
+            font-size: 8pt;
+            color: var(--faint);
+            flex-shrink: 0;
+        }
+
+        /* ── DIVIDER ── */
+        hr { border: none; border-top: 0.5px solid var(--line); margin: 4mm 0; }
+
+        /* ── PROJECT HEADER ── */
+        .pj-top {
+            border-left: 3px solid var(--accent, #111);
+            padding-left: 4mm;
+            margin-bottom: 4mm;
+        }
+        .pj-num {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 7.5pt;
+            color: var(--faint);
+            margin-bottom: 0.5mm;
+        }
+        .pj-title {
+            font-size: 18pt;
+            font-weight: 600;
+            letter-spacing: -0.03em;
+            line-height: 1.1;
+            color: var(--ink);
+        }
+        .pj-subtitle {
+            font-size: 8.5pt;
+            color: var(--muted);
+            margin-top: 1mm;
+            line-height: 1.5;
+        }
+        .pj-meta {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 7.5pt;
+            color: var(--accent, #111);
+            opacity: 0.7;
+            margin-top: 1.5mm;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        /* ── IMAGE PAIR ── */
+        .img-pair {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 3mm;
+            margin-bottom: 4mm;
+        }
+        .img-box {
+            border-radius: 8px;
+            overflow: hidden;
+            border: 0.5px solid var(--line);
+            background: var(--surface);
+            aspect-ratio: 16/10;
+        }
+        .img-box img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+        }
+        .img-label {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 6.5pt;
+            color: var(--faint);
+            margin-top: 1mm;
+            text-align: center;
+        }
+
+        /* ── OVERVIEW ── */
+        .overview {
+            font-size: 8.5pt;
+            color: var(--muted);
+            line-height: 1.72;
+            margin-bottom: 4mm;
+        }
+
+        /* ── 2-COL CONTENT ── */
+        .two-col {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 5mm;
+        }
+
+        /* ══════ PAGE 1 — PROFILE ══════ */
+        .p1-layout {
+            display: grid;
+            grid-template-columns: 60mm 1fr;
+            gap: 6mm;
+            height: 100%;
+        }
+        .p1-photo {
+            display: flex;
+            flex-direction: column;
+            gap: 4mm;
+        }
+        .p1-photo-frame {
+            border-radius: 10px;
+            overflow: hidden;
+            border: 0.5px solid var(--line);
+            background: var(--surface);
+            aspect-ratio: 1 / 1.2;
+        }
+        .p1-photo-frame img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+        }
+        .p1-right { display: flex; flex-direction: column; gap: 4mm; }
+
+        .p1-name {
+            font-size: 22pt;
+            font-weight: 600;
+            letter-spacing: -0.03em;
+            line-height: 1.1;
+        }
+        .p1-name-ko {
+            font-size: 11pt;
+            font-weight: 400;
+            color: var(--muted);
+            margin-left: 3mm;
+            letter-spacing: 0;
+        }
+        .p1-role {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 8pt;
+            color: var(--muted);
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            margin-top: 1.5mm;
+        }
+
+        .highlight-card {
+            border-radius: 6px;
+            border: 0.5px solid var(--line);
+            background: var(--surface);
+            padding: 3mm;
+        }
+        .h-badge {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 6.5pt;
+            color: var(--faint);
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            margin-bottom: 1mm;
+        }
+        .h-title { font-size: 8.5pt; font-weight: 500; line-height: 1.4; }
+        .h-meta { font-size: 7.5pt; color: var(--muted); margin-top: 0.5mm; }
+
+        .skill-row {
+            display: flex;
+            flex-direction: column;
+            gap: 2mm;
+        }
+        .skill-group {
+            display: grid;
+            grid-template-columns: 28mm 1fr;
+            gap: 2mm;
+            align-items: start;
+        }
+        .skill-group-label {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 7pt;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            color: var(--faint);
+            padding-top: 1mm;
+        }
+
+        .contact-row {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 7.5pt;
+            color: var(--muted);
+            line-height: 1.9;
+        }
+        .contact-row a { color: var(--ink); text-decoration: none; }
+
+        .quote-block {
+            font-size: 11pt;
+            font-weight: 500;
+            letter-spacing: -0.02em;
+            line-height: 1.5;
+            color: var(--ink);
+            border-left: 2.5px solid #111;
+            padding-left: 3.5mm;
+        }
+        .summary-text {
+            font-size: 8.5pt;
+            color: var(--muted);
+            line-height: 1.72;
+        }
+    </style>
+</head>
+<body>
+
+<!-- ══════════════════════════════════════════════
+     PAGE 1 — PROFILE
+══════════════════════════════════════════════ -->
+<div class="page">
+    <div class="p1-layout">
+
+        <!-- LEFT: 사진 + 연락처 + 스킬 -->
+        <div class="p1-photo">
+            <div class="p1-photo-frame">
+                <img src="images/About_me_nukki.png" alt="박혜령" />
+            </div>
+
+            <div>
+                <div class="label">Contact</div>
+                <div class="contact-row">
+                    aksux0199@gmail.com<br>
+                    <a href="https://github.com/HyeRyeong125">github.com/HyeRyeong125</a><br>
+                    <a href="https://linkedin.com/in/thisisryeongs125">linkedin.com/in/thisisryeongs125</a>
+                </div>
+            </div>
+
+            <div>
+                <div class="label">Skills</div>
+                <div class="skill-row">
+                    <div class="skill-group">
+                        <div class="skill-group-label">Backend</div>
+                        <div class="chips">
+                            <span class="chip">FastAPI</span>
+                            <span class="chip">Django REST</span>
+                            <span class="chip">Flask</span>
+                            <span class="chip">Python</span>
+                        </div>
+                    </div>
+                    <div class="skill-group">
+                        <div class="skill-group-label">Cloud</div>
+                        <div class="chips">
+                            <span class="chip">AWS Lambda</span>
+                            <span class="chip">EC2</span>
+                            <span class="chip">S3</span>
+                            <span class="chip">RDS</span>
+                            <span class="chip">Bedrock</span>
+                            <span class="chip">SNS</span>
+                        </div>
+                    </div>
+                    <div class="skill-group">
+                        <div class="skill-group-label">Data / IoT</div>
+                        <div class="chips">
+                            <span class="chip">Celery</span>
+                            <span class="chip">Redis</span>
+                            <span class="chip">PostgreSQL</span>
+                            <span class="chip">SQLite</span>
+                            <span class="chip">MQTT</span>
+                            <span class="chip">NumPy</span>
+                        </div>
+                    </div>
+                    <div class="skill-group">
+                        <div class="skill-group-label">Crawling</div>
+                        <div class="chips">
+                            <span class="chip">BeautifulSoup4</span>
+                            <span class="chip">Selenium</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- RIGHT: 이름 + 소개 + 하이라이트 -->
+        <div class="p1-right">
+            <div>
+                <div class="p1-name">Hyeryeong Park<span class="p1-name-ko">박혜령</span></div>
+                <div class="p1-role">Backend Developer</div>
+            </div>
+
+            <div class="quote-block">
+                코드보다 먼저,<br>흐름을 봅니다.
+            </div>
+
+            <div class="summary-text">
+                크롤링 기반 데이터 수집부터 서버리스 아키텍처와 센서 데이터 처리까지.<br>
+                문제의 원인을 분석하고 상황에 맞는 구현 방식을 선택해 왔습니다.<br><br>
+                다양한 외부 데이터 수집, AWS 기반 서버리스 설계, 실시간 센서 데이터 통신을 경험했습니다. 이제는 이러한 경험을 바탕으로 시스템의 안정성과 확장성을 함께 고민하는 백엔드 개발자로 성장하고자 합니다.
+            </div>
+
+            <hr>
+
+            <div>
+                <div class="label">Education · Certification · Awards</div>
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:2.5mm;">
+                    <div class="highlight-card">
+                        <div class="h-badge">Education</div>
+                        <div class="h-title">신구대학교 컴퓨터소프트웨어과</div>
+                        <div class="h-meta">학점 4.1 / 4.5</div>
+                    </div>
+                    <div class="highlight-card">
+                        <div class="h-badge">2026.07 · Certification</div>
+                        <div class="h-title">AWS Certified AI Practitioner</div>
+                        <div class="h-meta">AWS 자격 취득</div>
+                    </div>
+                    <div class="highlight-card">
+                        <div class="h-badge">2026.05 · Award</div>
+                        <div class="h-title">춘계 학술대회 최우수 논문상</div>
+                        <div class="h-meta">한국인공지능융합기술학회</div>
+                    </div>
+                    <div class="highlight-card">
+                        <div class="h-badge">2025.10 · Award</div>
+                        <div class="h-title">신구대학교 창업경진대회 우수상</div>
+                        <div class="h-meta">창업경진대회 수상</div>
+                    </div>
+                </div>
+            </div>
+
+            <hr>
+
+            <div style="font-size:7.5pt; color:var(--faint); font-family:'JetBrains Mono',monospace; text-align:right;">
+                2026 · Portfolio · 1 / 5
+            </div>
+        </div>
+    </div>
+</div>
+
+
+<!-- ══════════════════════════════════════════════
+     PAGE 2 — PROJECT 01 유어커넥트
+══════════════════════════════════════════════ -->
+<div class="page" style="--accent: #C4621A;">
+
+    <div class="pj-top">
+        <div class="pj-num">PROJECT 01</div>
+        <div class="pj-title">유어커넥트</div>
+        <div class="pj-subtitle">사용자 스펙에 맞는 채용 정보를 수집하고 제공하는 구인구직 웹사이트</div>
+        <div class="pj-meta">2025.09 – 2025.12 &nbsp;·&nbsp; 프로젝트 총괄 · 백엔드 개발</div>
+    </div>
+
+    <!-- 이미지 -->
+    <div class="img-pair">
+        <div>
+            <div class="img-box"><img src="images/PJ1_nukki.png" alt="유어커넥트 손글씨" /></div>
+            <div class="img-label">Project Card</div>
+        </div>
+        <div>
+            <div class="img-box"><img src="images/YC_Code.png" alt="유어커넥트 코드" style="object-fit:contain; background:#1E1E1E;" /></div>
+            <div class="img-label">Core Code — Celery Task</div>
+        </div>
+    </div>
+
+    <!-- 개요 -->
+    <div class="overview">
+        사용자 스펙에 맞는 채용 공고를 수집하고 제공하는 구인구직 웹사이트입니다. 프로젝트 총괄 및 백엔드 개발을 맡아 데이터 수집 파이프라인, 데이터베이스 설계, REST API 연동, 비동기 작업 분리를 구현했습니다.
+    </div>
+
+    <!-- 기술 스택 -->
+    <div class="label">Tech Stack</div>
+    <div class="chips" style="margin-bottom:4mm;">
+        <span class="chip">Django REST Framework</span>
+        <span class="chip">JWT Auth</span>
+        <span class="chip">Celery</span>
+        <span class="chip">Redis</span>
+        <span class="chip">SQLite</span>
+        <span class="chip">BeautifulSoup4</span>
+        <span class="chip">Selenium</span>
+        <span class="chip">React 18 (SPA)</span>
+        <span class="chip">Python</span>
+    </div>
+
+    <!-- 아키텍처 -->
+    <div class="label">Architecture Flow</div>
+    <div class="arch-flow">
+        <div class="arch-node">React 18 (SPA)</div>
+        <div class="arch-arr">→</div>
+        <div class="arch-node core">Django REST Framework</div>
+        <div class="arch-arr">→</div>
+        <div class="arch-node">SQLite</div>
+        <div class="arch-arr">&nbsp;/&nbsp;</div>
+        <div class="arch-node">Celery + Redis</div>
+        <div class="arch-arr">→</div>
+        <div class="arch-node">크롤러 (BS4 · Selenium)</div>
+        <div class="arch-arr">→</div>
+        <div class="arch-node">SQLite</div>
+    </div>
+
+    <hr>
+
+    <div class="two-col">
+        <!-- 기여 -->
+        <div>
+            <div class="label">주요 기여</div>
+            <div class="contrib">
+                <span class="contrib-num">01</span>
+                <div>
+                    <div class="contrib-title">채용 공고 수집 파이프라인</div>
+                    <div class="contrib-body">Selenium 기반 크롤링 시스템을 구축하고, 사이트 구조에 따라 정적 HTML 파싱(BeautifulSoup4)과 JSON API 요청 방식을 분리해 수집 안정성을 높였습니다.</div>
+                </div>
+            </div>
+            <div class="contrib">
+                <span class="contrib-num">02</span>
+                <div>
+                    <div class="contrib-title">데이터베이스 설계</div>
+                    <div class="contrib-body">수집된 채용 정보의 효율적인 관리를 위한 DB 아키텍처를 설계하고 Django ORM 기반으로 구축했습니다.</div>
+                </div>
+            </div>
+            <div class="contrib">
+                <span class="contrib-num">03</span>
+                <div>
+                    <div class="contrib-title">REST API 설계 및 프로젝트 총괄</div>
+                    <div class="contrib-body">프론트엔드와 백엔드를 연결하는 REST API를 설계·구현하고 팀 일정 및 협업을 이끌었습니다.</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 설계 결정 -->
+        <div>
+            <div class="label">설계 결정</div>
+            <div class="contrib">
+                <span class="contrib-num">→</span>
+                <div>
+                    <div class="contrib-title">사이트 구조별 수집 전략 분리</div>
+                    <div class="contrib-body">정적 HTML은 BeautifulSoup으로 파싱하고, JSON 응답이 가능한 경우(사람인·잡코리아 등 네트워크 요청 분석 기반) REST API 요청 방식으로 전환해 봇 감지 우회 및 수집 안정성을 확보했습니다.</div>
+                </div>
+            </div>
+            <div class="contrib">
+                <span class="contrib-num">→</span>
+                <div>
+                    <div class="contrib-title">응답성 중심의 비동기 파이프라인 분리</div>
+                    <div class="contrib-body">시간이 오래 걸리는 채용 공고 크롤링과 이메일 발송을 Celery + Redis 워커로 분리해 API 응답 지연을 최소화했습니다.</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="footer">
+        <span>Hyeryeong Park — Backend Developer Portfolio</span>
+        <span>2 / 5</span>
+    </div>
+</div>
+
+
+<!-- ══════════════════════════════════════════════
+     PAGE 3 — PROJECT 02 리틀 보스
+══════════════════════════════════════════════ -->
+<div class="page" style="--accent: #2A60A8;">
+
+    <div class="pj-top">
+        <div class="pj-num">PROJECT 02</div>
+        <div class="pj-title">리틀 보스</div>
+        <div class="pj-subtitle">LLM 기반 행정서류 요약 및 마감 알림 서비스</div>
+        <div class="pj-meta">2026.03 – 2026.06 &nbsp;·&nbsp; 프로젝트 총괄 · 백엔드 / 클라우드 설계</div>
+    </div>
+
+    <div class="img-pair">
+        <div>
+            <div class="img-box"><img src="images/PJ2_nukki.png" alt="리틀 보스 손글씨" /></div>
+            <div class="img-label">Project Card</div>
+        </div>
+        <div>
+            <div class="img-box"><img src="images/LB_Code.png" alt="리틀 보스 코드" style="object-fit:contain; background:#1E1E1E;" /></div>
+            <div class="img-label">Core Code — Lambda Handler</div>
+        </div>
+    </div>
+
+    <div class="overview">
+        행정서류를 업로드하면 OCR과 생성형 LLM으로 핵심 내용을 요약하고 마감 일정을 관리·알림하는 AWS 완전 서버리스 서비스입니다. 프로젝트 총괄 및 백엔드/클라우드 아키텍처 설계를 담당했습니다.
+    </div>
+
+    <div class="label">Tech Stack</div>
+    <div class="chips" style="margin-bottom:4mm;">
+        <span class="chip">AWS Lambda</span>
+        <span class="chip">Amazon S3</span>
+        <span class="chip">Amazon Textract</span>
+        <span class="chip">Amazon Bedrock (Claude)</span>
+        <span class="chip">DynamoDB</span>
+        <span class="chip">Amazon SNS / SES</span>
+        <span class="chip">API Gateway</span>
+        <span class="chip">Google Calendar API</span>
+        <span class="chip">Python</span>
+        <span class="chip">boto3</span>
+    </div>
+
+    <div class="label">Architecture Flow</div>
+    <div class="arch-flow">
+        <div class="arch-node">Client</div>
+        <div class="arch-arr">→</div>
+        <div class="arch-node">S3 Presigned PUT</div>
+        <div class="arch-arr">→</div>
+        <div class="arch-node">Lambda OCR + Textract</div>
+        <div class="arch-arr">→</div>
+        <div class="arch-node">Lambda AI + Bedrock</div>
+        <div class="arch-arr">→</div>
+        <div class="arch-node core">Lambda Executor</div>
+        <div class="arch-arr">→</div>
+        <div class="arch-node">DynamoDB · Calendar · SNS</div>
+    </div>
+
+    <hr>
+
+    <div class="two-col">
+        <div>
+            <div class="label">문제 해결</div>
+            <div class="contrib">
+                <span class="contrib-num">01</span>
+                <div>
+                    <div class="contrib-title">S3 Presigned URL 직접 PUT 업로드</div>
+                    <div class="contrib-body">API Gateway 10MB 페이로드 한도를 고려해 Presigned URL로 직접 PUT 업로드 경로를 분리했으며, 처리 또는 업로드 실패 시 잔여 객체를 정리하는 로직을 설계했습니다.</div>
+                </div>
+            </div>
+            <div class="contrib">
+                <span class="contrib-num">02</span>
+                <div>
+                    <div class="contrib-title">SNS Topic + FilterPolicy 개인화 알림</div>
+                    <div class="contrib-body">SES 직접 발송 시 발생한 IAM 권한 경계 제약을 해결하기 위해 SNS Topic 발행과 user_id FilterPolicy 필터링 구독 구조를 적용해 사용자별 맞춤 알림을 안정적으로 라우팅했습니다.</div>
+                </div>
+            </div>
+        </div>
+
+        <div>
+            <div class="label">&nbsp;</div>
+            <div class="contrib">
+                <span class="contrib-num">03</span>
+                <div>
+                    <div class="contrib-title">기존 PATCH 체크리스트 set_completed 분기 재사용</div>
+                    <div class="contrib-body">신규 API 라우트를 무분별하게 추가하는 대신 기존 PATCH 체크리스트 경로의 set_completed 분기를 재사용해 인프라 및 API 변경 범위를 최소화했습니다.</div>
+                </div>
+            </div>
+            <div style="margin-top:4mm;">
+                <div class="label">서버리스 아키텍처 포인트</div>
+                <div style="font-size:7.5pt; color:var(--muted); line-height:1.72;">
+                    별도 서버 없이 Lambda 체이닝으로 OCR → LLM 요약 → 알림 파이프라인을 구성했습니다. 운영 비용은 호출당 과금으로, 트래픽에 따라 자동 확장되는 구조입니다.
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="footer">
+        <span>Hyeryeong Park — Backend Developer Portfolio</span>
+        <span>3 / 5</span>
+    </div>
+</div>
+
+
+<!-- ══════════════════════════════════════════════
+     PAGE 4 — PROJECT 03 ECO-MIND
+══════════════════════════════════════════════ -->
+<div class="page" style="--accent: #1A7A4A;">
+
+    <div class="pj-top">
+        <div class="pj-num">PROJECT 03</div>
+        <div class="pj-title">ECO-MIND</div>
+        <div class="pj-subtitle">시선 트래킹 및 센서 기반 학습 몰입도 측정 웹서비스</div>
+        <div class="pj-meta">2026.03 – 2026.06 &nbsp;·&nbsp; 백엔드 개발 · 센서 데이터 처리</div>
+    </div>
+
+    <div class="img-pair">
+        <div>
+            <div class="img-box"><img src="images/PJ3_nukki.png" alt="ECO-MIND 손글씨" /></div>
+            <div class="img-label">Project Card</div>
+        </div>
+        <div>
+            <div class="img-box"><img src="images/Eco-Mind_Code.png" alt="ECO-MIND 코드" style="object-fit:contain; background:#1E1E1E;" /></div>
+            <div class="img-label">Core Code — Flask Entry</div>
+        </div>
+    </div>
+
+    <div class="overview">
+        환경 센서(조도·소음·초음파·진동)와 웹캠 기반 시선·행동 데이터를 결합해 학습 몰입도를 측정하고 맞춤형 피드백을 제공하는 웹서비스입니다. 백엔드 개발 및 센서 데이터 처리를 담당했습니다.
+    </div>
+
+    <div class="label">Tech Stack</div>
+    <div class="chips" style="margin-bottom:4mm;">
+        <span class="chip">Flask</span>
+        <span class="chip">Python 3.8+</span>
+        <span class="chip">MQTT (Mosquitto)</span>
+        <span class="chip">paho-mqtt</span>
+        <span class="chip">Arduino Uno</span>
+        <span class="chip">PySerial</span>
+        <span class="chip">USB-to-Serial</span>
+        <span class="chip">MediaPipe</span>
+        <span class="chip">OpenCV</span>
+        <span class="chip">HTML5 Canvas</span>
+        <span class="chip">JavaScript</span>
+    </div>
+
+    <div class="label">Architecture Flow</div>
+    <div class="arch-flow">
+        <div class="arch-node">Arduino Uno (CdS · 마이크 · 초음파 · 진동)</div>
+        <div class="arch-arr">→</div>
+        <div class="arch-node">PySerial</div>
+        <div class="arch-arr">→</div>
+        <div class="arch-node">MQTT (Mosquitto)</div>
+        <div class="arch-arr">→</div>
+        <div class="arch-node core">Flask REST API</div>
+        <div class="arch-arr">←</div>
+        <div class="arch-node">MediaPipe (시선 · 행동)</div>
+    </div>
+    <div style="font-size:7pt; color:var(--faint); font-family:'JetBrains Mono',monospace; margin-bottom:4mm; margin-top:-2mm;">
+        Flask → AI 집중도 분석 → HTML5/Canvas 맞춤 피드백 UI
+    </div>
+
+    <hr>
+
+    <div class="two-col">
+        <div>
+            <div class="label">주요 기여</div>
+            <div class="contrib">
+                <span class="contrib-num">01</span>
+                <div>
+                    <div class="contrib-title">센서 데이터 파이프라인 구축</div>
+                    <div class="contrib-body">초음파·진동·조도·소음 센서 데이터와 웹캠 기반 행동·눈동자 데이터의 백엔드 연동을 구현했습니다. .env 환경변수로 아두이노 시리얼 포트 경로를 분리해 환경 변화에 유연하게 대응했습니다.</div>
+                </div>
+            </div>
+            <div class="contrib">
+                <span class="contrib-num">02</span>
+                <div>
+                    <div class="contrib-title">Flask REST API 및 데이터 통합</div>
+                    <div class="contrib-body">MQTT 메시지 수신과 MediaPipe 시선 분석 결과를 Flask에서 통합 처리하고 JSON API로 프론트엔드에 제공했습니다.</div>
+                </div>
+            </div>
+            <div class="contrib">
+                <span class="contrib-num">03</span>
+                <div>
+                    <div class="contrib-title">AI 집중도 분석 서비스 연동</div>
+                    <div class="contrib-body">학습 집중도 분석 결과를 서비스에 연결해 사용자 맞춤형 피드백 제공 기능을 개발했습니다.</div>
+                </div>
+            </div>
+        </div>
+
+        <div>
+            <div class="label">트러블슈팅</div>
+            <div class="contrib">
+                <span class="contrib-num">→</span>
+                <div>
+                    <div class="contrib-title">동적 시리얼 포트 경로 환경변수 분리</div>
+                    <div class="contrib-body">연결 환경마다 달라지는 아두이노 시리얼 포트 경로를 .env 변수로 분리해 환경 변화에 유연하게 대응했습니다.</div>
+                </div>
+            </div>
+            <div class="contrib">
+                <span class="contrib-num">→</span>
+                <div>
+                    <div class="contrib-title">MQTT 브로커 연결 문제 진단 및 복구</div>
+                    <div class="contrib-body">MQTT 브로커 연결 중단 시 Mosquitto 프로세스 상태를 진단하고 재실행하여 통신 환경을 복구했습니다.</div>
+                </div>
+            </div>
+            <div class="contrib">
+                <span class="contrib-num">→</span>
+                <div>
+                    <div class="contrib-title">서버 포트 충돌 프로세스 확인 및 해결</div>
+                    <div class="contrib-body">로컬/테스트 환경에서 서버 포트 충돌 발생 시 점유 중인 프로세스를 확인하고 정리해 안정적으로 기동했습니다.</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="footer">
+        <span>Hyeryeong Park — Backend Developer Portfolio</span>
+        <span>4 / 5</span>
+    </div>
+</div>
+
+
+<!-- ══════════════════════════════════════════════
+     PAGE 5 — PROJECT 04 늘봄
+══════════════════════════════════════════════ -->
+<div class="page" style="--accent: #6B5EA8;">
+
+    <div class="pj-top">
+        <div class="pj-num">PROJECT 04</div>
+        <div class="pj-title">늘봄 (NEUL-BOM)</div>
+        <div class="pj-subtitle">AI 음성 통화 스트림 분석 기반 독거 어르신 안심케어 시스템</div>
+        <div class="pj-meta">2026.03 – 2026.06 &nbsp;·&nbsp; PM · 백엔드 개발 · QA</div>
+    </div>
+
+    <div class="img-pair">
+        <div>
+            <div class="img-box"><img src="images/PJ4_nukki.png" alt="늘봄 손글씨" /></div>
+            <div class="img-label">Project Card</div>
+        </div>
+        <div>
+            <div class="img-box"><img src="images/NeulBom_Code.png" alt="늘봄 코드" style="object-fit:contain; background:#1E1E1E;" /></div>
+            <div class="img-label">Core Code — FastAPI Main</div>
+        </div>
+    </div>
+
+    <div class="overview">
+        별도의 하드웨어 없이 기존 전화망을 활용해 매일 AI 안부 전화를 발신하고, 통화 중 발화 패턴을 분석해 보호자에게 행동 변화 리포트와 긴급 알림을 제공하는 돌봄 시스템입니다. PM·백엔드·QA를 담당했습니다.
+    </div>
+
+    <div class="label">Tech Stack</div>
+    <div class="chips" style="margin-bottom:4mm;">
+        <span class="chip">FastAPI</span>
+        <span class="chip">Python</span>
+        <span class="chip">NumPy</span>
+        <span class="chip">AWS EC2</span>
+        <span class="chip">RDS PostgreSQL</span>
+        <span class="chip">Amazon S3</span>
+        <span class="chip">CLOVA Speech (STT)</span>
+        <span class="chip">CLOVA Studio (LLM)</span>
+        <span class="chip">Prosody TTS</span>
+        <span class="chip">ClawOps API</span>
+        <span class="chip">Flutter · FCM</span>
+    </div>
+
+    <div class="label">Architecture Flow</div>
+    <div class="arch-flow">
+        <div class="arch-node">RDS PostgreSQL</div>
+        <div class="arch-arr">→</div>
+        <div class="arch-node">Python Scheduler</div>
+        <div class="arch-arr">→</div>
+        <div class="arch-node core">FastAPI EC2 (STT·LLM·TTS)</div>
+        <div class="arch-arr">→</div>
+        <div class="arch-node">Amazon S3</div>
+        <div class="arch-arr">→</div>
+        <div class="arch-node">NumPy 분석 (4대 지표)</div>
+        <div class="arch-arr">→</div>
+        <div class="arch-node">Flutter + FCM</div>
+    </div>
+
+    <hr>
+
+    <div class="two-col">
+        <div>
+            <div class="label">주요 기여</div>
+            <div class="contrib">
+                <span class="contrib-num">01</span>
+                <div>
+                    <div class="contrib-title">STT-LLM-TTS 실시간 파이프라인</div>
+                    <div class="contrib-body">FastAPI 서버에서 전화망 오디오 스트림을 수신, CLOVA Speech·CLOVA Studio·Prosody TTS를 연결한 초저지연 AI 통화 파이프라인을 구축했습니다.</div>
+                </div>
+            </div>
+            <div class="contrib">
+                <span class="contrib-num">02</span>
+                <div>
+                    <div class="contrib-title">4대 행동 변화 지표 산출 알고리즘</div>
+                    <div class="contrib-body">직전 14통을 기준선으로 삼아 발화 비율·응답 지연·부정 표현·미응답 위험도를 상대 평가하고 0~100점 · 3단계 등급으로 산출했습니다.</div>
+                </div>
+            </div>
+            <div class="contrib">
+                <span class="contrib-num">03</span>
+                <div>
+                    <div class="contrib-title">QA 자동화 — 서버 2,138건 · 앱 457건</div>
+                    <div class="contrib-body">발신 스케줄러 동시성, STT-LLM-TTS 예외 처리, 에코 제거 경계값, 재발신 로테이션 등 전 파이프라인에 걸쳐 총 2,595건의 자동화 테스트를 설계하고 통과시켰습니다.</div>
+                </div>
+            </div>
+        </div>
+
+        <div>
+            <div class="label">트러블슈팅</div>
+            <div class="contrib">
+                <span class="contrib-num">→</span>
+                <div>
+                    <div class="contrib-title">전화망 에코로 인한 VAD 오탐 제거</div>
+                    <div class="contrib-body">AI TTS 음성이 되돌아오는 에코가 순수 발화 감지(VAD)를 오염시키는 문제를 NumPy 기반 에코 제거 전처리로 해결해 발화 시간 측정 정확도를 확보했습니다.</div>
+                </div>
+            </div>
+            <div class="contrib">
+                <span class="contrib-num">→</span>
+                <div>
+                    <div class="contrib-title">절대값 기준 → 개인 기준선 상대 평가 전환</div>
+                    <div class="contrib-body">어르신마다 평소 말수와 발화 속도가 달라 절대값 기준이 무의미했습니다. 직전 14통 데이터를 개인 기준선으로 삼아 변화량을 산출하는 상대 평가 방식으로 전환했습니다.</div>
+                </div>
+            </div>
+            <div class="contrib">
+                <span class="contrib-num">→</span>
+                <div>
+                    <div class="contrib-title">임상 표현 배제 — UI 문구 설계</div>
+                    <div class="contrib-body">임상 검증 전 단계이므로 UI에서 의학적 "진단" 표현을 배제하고 "평소와 다른 정도"로 명시해 오해 소지를 차단했습니다.</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="footer">
+        <span>Hyeryeong Park — Backend Developer Portfolio</span>
+        <span>5 / 5</span>
+    </div>
+</div>
+
+</body>
+</html>
