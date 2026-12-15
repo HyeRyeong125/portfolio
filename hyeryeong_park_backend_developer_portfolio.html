@@ -791,6 +791,7 @@
                 slotLabel: '01 / 유어커넥트',
                 placeholderHint: 'Data Collection · REST API · DB · Celery',
                 customImage: 'PJ1_nukki.png',
+                detailImage: 'YC_Code.png',
                 placeholderSvg: `
                     <svg viewBox="0 0 640 400" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg">
                         <rect width="640" height="400" fill="#F6F6F5" />
@@ -927,6 +928,7 @@
                 slotLabel: '02 / 리틀 보스',
                 placeholderHint: 'AWS Lambda · S3 · Textract · Bedrock · SNS',
                 customImage: 'PJ2_nukki.png',
+                detailImage: 'LB_Code.png',
                 placeholderSvg: `
                     <svg viewBox="0 0 640 400" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg">
                         <rect width="640" height="400" fill="#F6F6F5" />
@@ -1124,6 +1126,7 @@
                 slotLabel: '03 / ECO-MIND',
                 placeholderHint: 'Arduino · MQTT (Mosquitto) · Flask · MediaPipe',
                 customImage: 'PJ3_nukki.png',
+                detailImage: 'Eco-Mind_Code.png',
                 demoVideo: 'ECO_MIND_Demo_Video.mp4',
                 placeholderSvg: `
                     <svg viewBox="0 0 640 400" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -1275,6 +1278,7 @@
                 slotLabel: '04 / 늘봄',
                 placeholderHint: 'FastAPI · CLOVA Speech · CLOVA Studio · AWS EC2 · Flutter',
                 customImage: 'PJ4_nukki.png',
+                detailImage: 'NeulBom_Code.png',
                 demoVideo: 'NeulBom_Demo_Video.mp4',
                 placeholderSvg: `
                     <svg viewBox="0 0 640 400" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -2252,7 +2256,8 @@
             const prevSec = portfolioSections[(idx - 1 + portfolioSections.length) % portfolioSections.length];
             const nextSec = portfolioSections[(idx + 1) % portfolioSections.length];
 
-            const hasImage = Boolean(section.customImage && section.customImage.trim());
+            const detailImg = (section.detailImage && section.detailImage.trim()) ? section.detailImage : section.customImage;
+            const hasImage = Boolean(detailImg && detailImg.trim());
 
             detailContent.innerHTML = `
                 <div class="d-ent d-ent-1">
@@ -2271,7 +2276,7 @@
 
                 <div class="d-ent d-ent-3 detail-img-frame">
                     ${hasImage
-                        ? `<img src="${escapeAttr(section.customImage)}" alt="${escapeAttr(section.title)}" class="w-full aspect-[16/10] object-cover block" />`
+                        ? `<img src="${escapeAttr(detailImg)}" alt="${escapeAttr(section.title)}" class="w-full aspect-[16/10] object-cover block" />`
                         : `<div class="aspect-[16/10]">${section.placeholderSvg}</div>`
                     }
                 </div>
