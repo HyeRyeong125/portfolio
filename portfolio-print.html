@@ -372,7 +372,7 @@
 <!-- ══════════════════════════════════════════════
      PAGE 1 — PROFILE
 ══════════════════════════════════════════════ -->
-<div class="page">
+<div class="page" style="overflow:hidden;">
     <div class="p1-layout">
 
         <!-- LEFT: 사진 + 연락처 + 스킬 -->
@@ -380,10 +380,6 @@
             <!-- 증명사진 -->
             <div class="p1-photo-frame">
                 <img src="images/ID_PHOTO2222.JPG" alt="박혜령 증명사진" style="width:100%;height:100%;object-fit:cover;display:block;" />
-            </div>
-            <!-- 손글씨 nukki -->
-            <div style="border-radius:8px;overflow:hidden;border:0.5px solid var(--line);background:var(--surface);aspect-ratio:5/3;">
-                <img src="images/About_me_nukki.png" alt="박혜령 손글씨" style="width:100%;height:100%;object-fit:contain;display:block;" />
             </div>
 
             <div>
@@ -492,6 +488,11 @@
             </div>
         </div>
     </div>
+
+    <!-- 손글씨 누끼 — 오른쪽 하단 여백 장식 -->
+    <img src="images/About_me_nukki.png" alt=""
+         style="position:absolute; right:14mm; bottom:14mm; width:108mm;
+                opacity:0.13; mix-blend-mode:multiply; pointer-events:none;" />
 </div>
 
 
