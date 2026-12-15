@@ -1,0 +1,2527 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Hyeryeong Park — Backend Developer</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+KR:wght@300;400;500;600&display=swap" rel="stylesheet" />
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'Noto Sans KR', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        paper: {
+                            bg: '#FCFCFC',
+                            surface: '#F6F6F5',
+                            ink: '#111111',
+                            muted: '#666666',
+                            faint: '#999999',
+                            line: 'rgba(17, 17, 17, 0.08)',
+                        },
+                    },
+                },
+            },
+        };
+    </script>
+    <style>
+        :root {
+            --bg-paper: #FCFCFC;
+            --ink-primary: #111111;
+            --ink-secondary: #666666;
+            --ink-faint: #999999;
+            --hairline: rgba(17, 17, 17, 0.09);
+            --ease-editorial: cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            background-color: var(--bg-paper);
+            color: var(--ink-primary);
+            font-family: 'Inter', 'Noto Sans KR', -apple-system, BlinkMacSystemFont, sans-serif;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+            selection-background-color: #111111;
+        }
+
+        ::selection {
+            background-color: #111111;
+            color: #FCFCFC;
+        }
+
+        /* Home View: Strictly full-viewport horizontal gallery with zero vertical scroll */
+        body.mode-home {
+            height: 100vh;
+            width: 100vw;
+            overflow: hidden;
+        }
+
+        /* Detail & All Content Views: Clean vertical editorial reading flow */
+        body.mode-detail,
+        body.mode-all {
+            min-height: 100vh;
+            overflow-x: clip; /* clip (not hidden) so position:sticky still works */
+            overflow-y: auto;
+        }
+
+        .gallery-viewport {
+            position: relative;
+            width: 100%;
+            flex: 1 1 auto;
+            display: flex;
+            align-items: center;
+            overflow: hidden;
+            cursor: grab;
+            user-select: none;
+            touch-action: pan-y;
+        }
+
+        .gallery-viewport.is-dragging {
+            cursor: grabbing;
+        }
+
+        /* Edge fade masks reminiscent of rauno.me strips */
+        .gallery-viewport::before,
+        .gallery-viewport::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            width: 64px;
+            pointer-events: none;
+            z-index: 15;
+        }
+
+        .gallery-viewport::before {
+            left: 0;
+            background: linear-gradient(to right, #FCFCFC 15%, rgba(252, 252, 252, 0));
+        }
+
+        .gallery-viewport::after {
+            right: 0;
+            background: linear-gradient(to left, #FCFCFC 15%, rgba(252, 252, 252, 0));
+        }
+
+        @media (max-width: 640px) {
+            .gallery-viewport::before,
+            .gallery-viewport::after {
+                width: 24px;
+            }
+        }
+
+        .gallery-track {
+            display: flex;
+            align-items: center;
+            gap: 32px;
+            padding-left: calc(50vw - 270px);
+            padding-right: calc(50vw - 270px);
+            will-change: transform;
+        }
+
+        @media (max-width: 768px) {
+            .gallery-track {
+                gap: 20px;
+                padding-left: calc(50vw - 210px);
+                padding-right: calc(50vw - 210px);
+            }
+        }
+
+        @media (max-width: 480px) {
+            .gallery-track {
+                gap: 16px;
+                padding-left: 24px;
+                padding-right: 24px;
+            }
+        }
+
+        /* Touch-Box Frame */
+        .touch-box {
+            flex: 0 0 540px;
+            width: 540px;
+            will-change: transform, opacity;
+            transform-origin: center center;
+            position: relative;
+        }
+
+        /* Per-project accent aura behind the card */
+        .card-aura {
+            position: absolute;
+            inset: -18% -10%;
+            border-radius: 50%;
+            background: var(--card-accent, transparent);
+            opacity: 0;
+            filter: blur(48px);
+            z-index: -1;
+            pointer-events: none;
+            transition: opacity 0.6s var(--ease-editorial);
+        }
+        .touch-box.is-centered .card-aura {
+            opacity: 0.22;
+        }
+        .touch-box:hover:not(.is-centered) .card-aura {
+            opacity: 0.12;
+        }
+
+        @media (max-width: 768px) {
+            .touch-box {
+                flex: 0 0 420px;
+                width: 420px;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .touch-box {
+                flex: 0 0 calc(100vw - 48px);
+                width: calc(100vw - 48px);
+            }
+        }
+
+        .media-frame {
+            position: relative;
+            width: 100%;
+            aspect-ratio: 16 / 10;
+            border-radius: 14px;
+            background-color: #F5F5F4;
+            border: 1px solid var(--hairline);
+            overflow: hidden;
+            transition: border-color 0.25s var(--ease-editorial), box-shadow 0.35s var(--ease-editorial);
+        }
+
+        .touch-box:hover .media-frame {
+            border-color: rgba(17, 17, 17, 0.25);
+        }
+
+        /* Handwritten PORTFOLIO title image — invert + multiply removes black bg */
+        .portfolio-title-img {
+            height: 30px;
+            width: auto;
+            display: block;
+            filter: invert(1);
+            mix-blend-mode: multiply;
+            transform: scale(2.4);
+            transform-origin: center center;
+        }
+        #topHeader {
+            overflow: visible;
+        }
+
+        /* Hover CTA label that slides up inside the frame */
+        .gallery-hover-label {
+            position: absolute;
+            bottom: 12px;
+            right: 14px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 13px;
+            color: rgba(17, 17, 17, 0.72);
+            background: rgba(252, 252, 252, 0.88);
+            backdrop-filter: blur(6px);
+            -webkit-backdrop-filter: blur(6px);
+            padding: 4px 11px;
+            border-radius: 20px;
+            border: 1px solid rgba(17, 17, 17, 0.1);
+            white-space: nowrap;
+            pointer-events: none;
+            opacity: 0;
+            transform: translateY(5px);
+            transition: opacity 0.22s ease, transform 0.22s ease;
+        }
+
+        .touch-box:hover .gallery-hover-label {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .media-parallax-layer {
+            width: 100%;
+            height: 100%;
+            will-change: transform;
+        }
+
+        @keyframes subtleDrift {
+            0%, 100% {
+                transform: translateY(0px);
+            }
+            50% {
+                transform: translateY(-4px);
+            }
+        }
+
+        .touch-box.is-centered .slot-drift {
+            animation: subtleDrift 5.2s ease-in-out infinite;
+        }
+
+        .media-frame img.custom-cover {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            display: block;
+            transform: none;
+        }
+
+        /* Bottom Scrub Ruler */
+        .scrub-ruler {
+            position: relative;
+            height: 28px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            cursor: ew-resize;
+            touch-action: none;
+            user-select: none;
+        }
+
+        /* Subtle editorial link underline */
+        .editorial-link {
+            position: relative;
+            text-decoration: none;
+            border-bottom: 1px solid rgba(17, 17, 17, 0.22);
+            transition: border-color 0.2s ease, color 0.2s ease;
+        }
+
+        .editorial-link:hover {
+            border-bottom-color: #111111;
+        }
+
+        /* Interactive Architecture Node Button */
+        .arch-node-btn {
+            background-color: #FFFFFF;
+            transition: transform 0.2s var(--ease-editorial), border-color 0.2s ease, background-color 0.2s ease, opacity 0.2s ease;
+        }
+
+        .arch-node-btn:hover:not(.is-selected) {
+            transform: translateY(-1px);
+            border-color: rgba(17, 17, 17, 0.25);
+        }
+
+        .arch-node-btn.is-selected {
+            background-color: #111111;
+            border-color: transparent;
+            color: #FCFCFC;
+        }
+
+        .arch-node-btn.is-related,
+        .arch-node-btn.is-dimmed {
+            background-color: #EFEFED;
+            border-color: rgba(17, 17, 17, 0.08);
+        }
+
+        /* ===== DETAIL PAGE: ENTRY ANIMATION (A/C) ===== */
+        @keyframes d-fade-up {
+            from { opacity: 0; transform: translateY(14px); }
+            to   { opacity: 1; transform: translateY(0); }
+        }
+        .d-ent { animation: d-fade-up 480ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+        .d-ent-1 { animation-delay: 0ms; }
+        .d-ent-2 { animation-delay: 80ms; }
+        .d-ent-3 { animation-delay: 160ms; }
+        .d-ent-4 { animation-delay: 250ms; }
+
+        /* ===== PROJECT ACCENT VARIABLE (C) ===== */
+        #detailContent { --project-accent: #111111; }
+
+        /* ghost index number behind header (A) */
+        .detail-ghost-num {
+            position: absolute;
+            top: -0.08em;
+            right: 0;
+            font-size: clamp(72px, 15vw, 118px);
+            font-weight: 600;
+            letter-spacing: -0.04em;
+            line-height: 1;
+            color: var(--project-accent);
+            opacity: 0.10;
+            pointer-events: none;
+            user-select: none;
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        /* image frame with accent top bar (A) */
+        .detail-img-frame {
+            position: relative;
+            margin-top: 24px;
+            border-radius: 16px;
+            overflow: hidden;
+            border: 1px solid rgba(17,17,17,0.09);
+            background: #F6F6F5;
+        }
+        .detail-img-frame::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0;
+            height: 3px;
+            background: var(--project-accent, #111111);
+            opacity: 0.7;
+            z-index: 2;
+        }
+
+        /* ===== SECTION BLOCK: LABEL + CONTENT (B) ===== */
+        .section-block {
+            display: grid;
+            grid-template-columns: 82px 1fr;
+            column-gap: 18px;
+            margin-top: 32px;
+            align-items: start;
+        }
+        @media (max-width: 560px) {
+            .section-block { grid-template-columns: 1fr; }
+            .section-block__label { flex-direction: row; align-items: center; margin-bottom: 10px; }
+        }
+        .section-block__label {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 5px;
+            padding-top: 3px;
+        }
+        .section-block__label .sb-dot {
+            display: block;
+            width: 5px; height: 5px;
+            border-radius: 50%;
+            background: var(--project-accent, #111111);
+            opacity: 0.6;
+            flex-shrink: 0;
+        }
+        .section-block__label .sb-txt {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 10.5px;
+            text-transform: uppercase;
+            letter-spacing: 0.09em;
+            color: #AAAAAA;
+            line-height: 1.4;
+        }
+
+        /* ===== CONTRIBUTIONS: MAGAZINE LAYOUT (B) ===== */
+        .contrib-card {
+            display: grid;
+            grid-template-columns: 26px 1fr;
+            gap: 12px;
+            align-items: start;
+            padding: 14px 14px 14px 12px;
+            border-radius: 12px;
+            background: #FFFFFF;
+            border: 1px solid rgba(17,17,17,0.09);
+            border-left: 2.5px solid var(--project-accent, #111111);
+        }
+        .contrib-num {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 20px;
+            font-weight: 500;
+            line-height: 1.1;
+            color: var(--project-accent, #111111);
+            opacity: 0.38;
+            text-align: right;
+            padding-top: 2px;
+        }
+
+        /* ===== DECISIONS: → FORMAT (B) ===== */
+        .decision-card {
+            padding: 14px 16px;
+            border-radius: 12px;
+            background: #F6F6F5;
+            border: 1px solid rgba(17,17,17,0.08);
+        }
+        .decision-lead {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 0.07em;
+            color: var(--project-accent, #111111);
+            opacity: 0.7;
+            margin-bottom: 5px;
+        }
+
+        /* ===== TECH STACK: CHIPS (B) ===== */
+        .stack-groups-wrap { display: flex; flex-direction: column; gap: 10px; }
+        .stack-group-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+        .stack-row-label {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 10.5px;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            color: #BBBBBB;
+            min-width: 58px;
+            flex-shrink: 0;
+        }
+        .stack-chip {
+            font-size: 13.5px;
+            padding: 3px 10px;
+            border-radius: 20px;
+            background: #FFFFFF;
+            border: 1px solid rgba(17,17,17,0.12);
+            color: rgba(17,17,17,0.72);
+            line-height: 1.6;
+        }
+
+        /* arch inspector: use accent for selected node in detail view (C) */
+        #detailContent .arch-node-btn.is-selected {
+            background-color: var(--project-accent, #111111);
+        }
+
+        /* ===== ARCH DETAIL PANEL: FLOW + TECH + IO ===== */
+        .arch-flow-chip {
+            font-size: 12px;
+            padding: 2px 9px;
+            border-radius: 20px;
+            background: rgba(17,17,17,0.05);
+            border: 1px solid rgba(17,17,17,0.1);
+            color: rgba(17,17,17,0.55);
+            white-space: nowrap;
+            max-width: 120px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .arch-flow-chip.arch-flow-current {
+            background: var(--project-accent, #111111);
+            color: rgba(255,255,255,0.9);
+            border-color: transparent;
+            font-weight: 500;
+            max-width: 160px;
+        }
+        .arch-flow-chip.arch-flow-terminal,
+        .arch-flow-chip.arch-flow-root {
+            background: transparent;
+            border: 1px dashed rgba(17,17,17,0.15);
+            color: rgba(17,17,17,0.3);
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 11px;
+        }
+        .arch-flow-arr {
+            font-size: 13px;
+            color: rgba(17,17,17,0.25);
+            flex-shrink: 0;
+        }
+
+        /* Architecture Inspector — flex + absolute popup anchored to clicked node */
+        .arch-inspector-layout {
+            display: flex;
+            gap: 16px;
+            align-items: flex-start;
+            position: relative;
+        }
+        .arch-nodes-col {
+            flex: 0 0 auto;
+            width: 196px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+        .arch-popup {
+            position: absolute;
+            left: calc(196px + 16px);
+            right: 0;
+            top: 0;
+            padding: 14px 16px;
+            border-radius: 12px;
+            background: #F6F6F5;
+            border: 1px solid rgba(17,17,17,0.09);
+            box-shadow: 0 4px 24px rgba(0,0,0,0.09), 0 1px 4px rgba(0,0,0,0.04);
+            transition: top 300ms cubic-bezier(0.16, 1, 0.3, 1);
+            will-change: top;
+        }
+        .arch-popup-arrow {
+            position: absolute;
+            left: -5px;
+            top: 18px;
+            width: 9px;
+            height: 9px;
+            background: #F6F6F5;
+            border-left: 1px solid rgba(17,17,17,0.09);
+            border-bottom: 1px solid rgba(17,17,17,0.09);
+            transform: rotate(45deg);
+            transition: top 300ms cubic-bezier(0.16, 1, 0.3, 1);
+            pointer-events: none;
+        }
+        .arch-popup-inner {
+            transition: opacity 120ms ease;
+        }
+        @keyframes arch-popup-in {
+            from { opacity: 0; transform: scale(0.96) translateX(-8px); }
+            to   { opacity: 1; transform: scale(1) translateX(0); }
+        }
+        .arch-popup.is-open {
+            animation: arch-popup-in 300ms cubic-bezier(0.16, 1, 0.3, 1) both;
+        }
+        @media (max-width: 639px) {
+            .arch-inspector-layout { flex-direction: column; }
+            .arch-nodes-col { width: 100%; flex-direction: row; flex-wrap: wrap; }
+            .arch-popup {
+                position: static;
+                left: auto; right: auto; top: auto;
+                box-shadow: none;
+                transition: none;
+                margin-top: 12px;
+            }
+            .arch-popup-arrow { display: none; }
+        }
+    </style>
+</head>
+<body class="mode-home">
+    <!-- Top Shared Navigation Bar -->
+    <header id="topHeader" class="w-full px-5 sm:px-10 py-5 grid grid-cols-[1fr_auto_1fr] items-center shrink-0 z-20 bg-[#FCFCFC]/90 backdrop-blur-sm border-b border-black/[0.05]">
+        <div id="headerLeft" class="flex items-center gap-3 min-w-0">
+            <span class="text-[15px] font-medium tracking-[-0.015em] text-paper-ink whitespace-nowrap">Hyeryeong Park <span class="text-paper-muted font-normal ml-1">박혜령</span></span>
+            <span class="hidden md:inline text-paper-faint">/</span>
+            <span class="hidden md:inline text-[14px] text-paper-muted truncate">Backend Developer</span>
+        </div>
+
+        <a href="#/" id="brandLink" class="flex justify-center whitespace-nowrap">
+            <img src="portfolio-title.png" alt="PORTFOLIO" class="portfolio-title-img" />
+        </a>
+
+        <nav id="headerRight" class="flex items-center justify-end gap-2 sm:gap-2.5 shrink-0">
+            <a href="#/all" id="allPortfolioLink"
+                class="font-mono text-[13px] px-2.5 py-1.5 rounded-md border border-black/10 bg-white text-paper-muted hover:text-paper-ink hover:border-black/25 transition-colors whitespace-nowrap">
+                All Content
+            </a>
+        </nav>
+    </header>
+
+    <!-- ===================================================================== -->
+    <!-- VIEW 1: FULL-VIEWPORT HORIZONTAL GALLERY (ZERO VERTICAL SCROLL)        -->
+    <!-- ===================================================================== -->
+    <main id="homeView" class="h-[calc(100vh-61px)] w-full flex flex-col justify-between overflow-hidden">
+        <!-- Subtle top editorial caption strip -->
+        <div class="px-6 sm:px-10 pt-4 pb-1 flex items-center justify-between text-[14px] text-paper-muted shrink-0">
+            <p class="truncate">
+                코드보다 먼저, 흐름을 봅니다. <span class="hidden sm:inline text-paper-faint">· 카드를 클릭하면 상세 페이지로 이동합니다</span>
+            </p>
+            <span class="font-mono text-[13px] text-paper-faint hidden sm:inline">2026 / SELECTED WORKS</span>
+        </div>
+
+        <!-- Horizontal Scrollable Track of 16:10 Landscape Touch-Boxes -->
+        <div id="galleryViewport" class="gallery-viewport" role="region" aria-label="포트폴리오 가로 갤러리">
+            <div id="galleryTrack" class="gallery-track"></div>
+        </div>
+
+        <!-- Bottom Scrub Ruler & Index Indicator -->
+        <footer class="w-full px-6 sm:px-10 pb-5 pt-2 flex items-center justify-between gap-6 shrink-0 border-t border-black/[0.04]">
+            <div class="flex items-center gap-3 font-mono text-[13px] text-paper-muted shrink-0">
+                <button id="prevSlideBtn" type="button" class="px-2 py-1 rounded border border-black/10 hover:border-black/25 text-paper-ink cursor-pointer" aria-label="이전 프레임">←</button>
+                <span id="slideCounter" class="min-w-[46px] text-center text-paper-ink">00 / 03</span>
+                <button id="nextSlideBtn" type="button" class="px-2 py-1 rounded border border-black/10 hover:border-black/25 text-paper-ink cursor-pointer" aria-label="다음 프레임">→</button>
+            </div>
+
+            <div id="scrubRuler" class="scrub-ruler flex-1 max-w-md" title="드래그하거나 클릭해 가로 위치 이동"></div>
+
+            <div class="font-mono text-[13px] text-paper-faint hidden sm:flex items-center gap-3 shrink-0">
+                <span>Wheel / Drag / ← →</span>
+            </div>
+        </footer>
+    </main>
+
+    <!-- ===================================================================== -->
+    <!-- VIEW 2: DEDICATED DETAIL PAGE VIEW (#/profile, #/yourconnect, etc.)   -->
+    <!-- ===================================================================== -->
+    <article id="detailView" class="hidden max-w-[720px] mx-auto px-6 sm:px-8 pt-10 pb-20">
+        <div id="detailContent"></div>
+
+        <!-- Bottom Previous / Next Subpage Navigation -->
+        <nav id="detailPager" class="mt-16 pt-6 border-t border-black/10 grid grid-cols-[1fr_auto_1fr] items-stretch gap-3">
+            <button id="prevPageBtn" type="button"
+                class="group text-left p-3.5 rounded-xl border border-black/[0.08] bg-white hover:border-black/20 hover:shadow-sm transition-all cursor-pointer">
+                <span class="font-mono text-[11px] uppercase tracking-wider text-paper-faint block mb-1.5">← Prev</span>
+                <span id="prevPageLabel" class="text-[16px] font-medium text-paper-ink group-hover:underline underline-offset-4 decoration-black/25 block leading-snug"></span>
+                <span id="prevPagePeriod" class="font-mono text-[13px] text-paper-faint block mt-1"></span>
+            </button>
+            <div class="flex flex-col items-center justify-center gap-1 px-2">
+                <a href="#/" class="font-mono text-[11.5px] text-paper-faint hover:text-paper-ink transition-colors tracking-wider">INDEX</a>
+            </div>
+            <button id="nextPageBtn" type="button"
+                class="group text-right p-3.5 rounded-xl border border-black/[0.08] bg-white hover:border-black/20 hover:shadow-sm transition-all cursor-pointer">
+                <span class="font-mono text-[11px] uppercase tracking-wider text-paper-faint block mb-1.5">Next →</span>
+                <span id="nextPageLabel" class="text-[16px] font-medium text-paper-ink group-hover:underline underline-offset-4 decoration-black/25 block leading-snug"></span>
+                <span id="nextPagePeriod" class="font-mono text-[13px] text-paper-faint block mt-1"></span>
+            </button>
+        </nav>
+    </article>
+
+    <!-- ===================================================================== -->
+    <!-- VIEW 3: FULL PORTFOLIO / ALL CONTENT VIEW (#/all)                     -->
+    <!-- ===================================================================== -->
+    <section id="allContentView" class="hidden max-w-[760px] mx-auto px-6 sm:px-8 pt-10 pb-24">
+        <div class="flex items-center justify-between gap-4 mb-10 pb-5 border-b border-black/10">
+            <div>
+                <p class="font-mono text-[13px] uppercase tracking-wider text-paper-faint">Complete Archive · PDF 01–09</p>
+                <h1 class="text-[27px] font-medium tracking-[-0.02em] text-paper-ink mt-1">박혜령 백엔드 포트폴리오 전체 보기</h1>
+            </div>
+            <a href="#/" class="font-mono text-[14px] px-3 py-1.5 rounded-lg border border-black/10 bg-white text-paper-ink hover:border-black/25">
+                ← Gallery
+            </a>
+        </div>
+        <div id="allContentContainer" class="space-y-16"></div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL: EDIT IMAGES (UPLOAD OR CUSTOM URL/PATH PER 16:10 FRAME)        -->
+    <!-- ===================================================================== -->
+    <div id="imageEditorModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/35 backdrop-blur-[2px] p-4" role="dialog" aria-modal="true" aria-labelledby="imageModalTitle">
+        <div class="w-full max-w-2xl bg-[#FCFCFC] border border-black/15 rounded-2xl shadow-xl overflow-hidden max-h-[88vh] flex flex-col">
+            <div class="px-6 py-4 border-b border-black/10 flex items-center justify-between">
+                <div>
+                    <h2 id="imageModalTitle" class="text-[17.5px] font-medium text-paper-ink">16:10 가로형 프레임 이미지 설정</h2>
+                    <p class="text-[14px] text-paper-muted mt-0.5">로컬 파일을 업로드하거나 이미지 URL/경로(`./assets/...`)를 입력해 각 터치박스에 반영할 수 있습니다.</p>
+                </div>
+                <button id="closeImageModalBtn" type="button" class="font-mono text-[14px] px-2.5 py-1 rounded border border-black/10 text-paper-muted hover:text-paper-ink cursor-pointer">
+                    ESC / 닫기
+                </button>
+            </div>
+
+            <div id="imageEditorList" class="p-6 space-y-5 overflow-y-auto flex-1"></div>
+
+            <div class="px-6 py-4 border-t border-black/10 bg-[#F6F6F5] flex items-center justify-between gap-3">
+                <button id="resetAllImagesBtn" type="button" class="font-mono text-[13px] px-3 py-1.5 rounded-md border border-black/10 bg-white text-paper-muted hover:text-paper-ink cursor-pointer">
+                    기본 슬롯으로 초기화
+                </button>
+                <button id="doneImageModalBtn" type="button" class="font-mono text-[14px] px-4 py-1.5 rounded-md bg-paper-ink text-white hover:opacity-90 cursor-pointer">
+                    적용 완료
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification (replaces alert()) -->
+    <div id="toastBanner" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 translate-y-2 transition-all duration-200 font-mono text-[14px] px-4 py-2 rounded-full bg-paper-ink text-white shadow-lg">
+        복사되었습니다
+    </div>
+
+    <script>
+        // =====================================================================
+        // 1. PORTFOLIO DATA (SOURCED FROM Park_Hyeryeong_Backend_Portfolio_수정.pdf)
+        // =====================================================================
+        const STORAGE_KEY = 'hyeryeong_park_portfolio_images_v1';
+
+        const portfolioSections = [
+            {
+                id: 'profile',
+                accent: '#111111',
+                cardAura: '#B08858',
+                index: '00',
+                route: '#/profile',
+                navTitle: '00 / Profile',
+                title: 'Hyeryeong Park · 박혜령',
+                subtitle: '데이터의 흐름을 설계하고, 클라우드 위에서 안정적인 서비스를 구현하는 백엔드 개발자',
+                period: 'PROFILE & HIGHLIGHTS',
+                role: 'Backend Developer',
+                slotLabel: '00 / PROFILE',
+                placeholderHint: 'Profile & Highlights · 16:10',
+                customImage: 'About_me_nukki.png',
+                placeholderSvg: `
+                    <svg viewBox="0 0 640 400" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <rect width="640" height="400" fill="#F6F6F5" />
+                        <line x1="72" y1="96" x2="568" y2="96" stroke="#111111" stroke-opacity="0.08" stroke-width="1" />
+                        <line x1="72" y1="304" x2="568" y2="304" stroke="#111111" stroke-opacity="0.08" stroke-width="1" />
+                        <rect x="72" y="128" width="212" height="144" rx="10" fill="#FFFFFF" stroke="#111111" stroke-opacity="0.14" />
+                        <text x="92" y="156" fill="#777777" font-family="JetBrains Mono, monospace" font-size="11">01 / PROFILE</text>
+                        <text x="92" y="186" fill="#111111" font-family="Noto Sans KR, sans-serif" font-size="15" font-weight="500">코드보다 먼저, 흐름을 봅니다.</text>
+                        <text x="92" y="214" fill="#666666" font-family="Noto Sans KR, sans-serif" font-size="11.5">크롤링 · 서버리스 · 센서/MQTT</text>
+                        <text x="92" y="250" fill="#111111" font-family="JetBrains Mono, monospace" font-size="11">신구대 컴소과 4.1 / 4.5</text>
+
+                        <rect x="304" y="128" width="264" height="66" rx="10" fill="#FFFFFF" stroke="#111111" stroke-opacity="0.12" />
+                        <text x="322" y="152" fill="#777777" font-family="JetBrains Mono, monospace" font-size="10.5">CERTIFICATION · 2026.07</text>
+                        <text x="322" y="175" fill="#111111" font-family="Inter, sans-serif" font-size="13" font-weight="500">AWS Certified AI Practitioner</text>
+
+                        <rect x="304" y="206" width="264" height="66" rx="10" fill="#FFFFFF" stroke="#111111" stroke-opacity="0.12" />
+                        <text x="322" y="230" fill="#777777" font-family="JetBrains Mono, monospace" font-size="10.5">AWARDS · 2026.05 / 2025.10</text>
+                        <text x="322" y="253" fill="#111111" font-family="Noto Sans KR, sans-serif" font-size="12.5" font-weight="500">춘계 학술대회 최우수 논문상 · 창업 우수상</text>
+                    </svg>
+                `,
+                leadQuote: '코드보다 먼저, 흐름을 봅니다.',
+                summary:
+                    '크롤링 기반 데이터 수집부터 서버리스 아키텍처와 센서 데이터 처리까지. <br> 문제의 원인을 분석하고 상황에 맞는 구현 방식을 선택해 왔습니다.',
+                highlights: [
+                    {
+                        badge: 'EDUCATION',
+                        title: '신구대학교 컴퓨터소프트웨어과',
+                        meta: '학점 4.1 / 4.5',
+                        desc: '소프트웨어 공학, 데이터베이스 및 백엔드 시스템 기초를 다지며 데이터 수집·클라우드·센서 연동 프로젝트를 수행했습니다.',
+                    },
+                    {
+                        badge: '2026.07',
+                        title: 'AWS Certified AI Practitioner',
+                        meta: 'AWS 자격 취득',
+                        desc: '클라우드 기반 AI/ML 서비스 개념과 AWS 아키텍처 구성 역량을 검증했습니다.',
+                    },
+                    {
+                        badge: '2026.05',
+                        title: '2026 춘계 학술대회 최우수 논문상',
+                        meta: '한국인공지능융합기술학회',
+                        desc: '연구 및 시스템 구현 성과를 인정받아 한국인공지능융합기술학회 춘계 학술대회에서 최우수 논문상을 수상했습니다.',
+                    },
+                    {
+                        badge: '2025.10',
+                        title: '신구대학교 창업경진대회 우수상',
+                        meta: '창업경진대회 수상',
+                        desc: '실제 문제 해결 관점의 서비스 기획 및 기술 구현 가능성을 바탕으로 우수상을 수상했습니다.',
+                    },
+                ],
+                contact: {
+                    email: 'aksux0199@gmail.com',
+                    linkedin: 'https://linkedin.com/in/thisisryeongs125',
+                    linkedinLabel: 'linkedin.com/in/thisisryeongs125',
+                    github: 'https://github.com/HyeRyeong125',
+                    githubLabel: 'github.com/HyeRyeong125',
+                },
+                closingStatement:
+                    '다양한 외부 데이터 수집, AWS 기반 서버리스 설계, 실시간 센서 데이터 통신을 경험했습니다. 이제는 이러한 경험을 바탕으로 시스템의 안정성과 확장성을 함께 고민하는 백엔드 개발자로 성장하고자 합니다.',
+            },
+            {
+                id: 'yourconnect',
+                accent: '#C4621A',
+                index: '01',
+                route: '#/yourconnect',
+                navTitle: '01 / 유어커넥트',
+                title: '유어커넥트',
+                subtitle: '사용자 스펙에 맞는 채용 정보를 수집하고 제공하는 구인구직 웹사이트',
+                period: '2025.09 – 2025.12',
+                role: '프로젝트 총괄 · 백엔드 개발',
+                slotLabel: '01 / 유어커넥트',
+                placeholderHint: 'Data Collection · REST API · DB · Celery',
+                customImage: 'YC_Code.png',
+                placeholderSvg: `
+                    <svg viewBox="0 0 640 400" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <rect width="640" height="400" fill="#F6F6F5" />
+                        <rect x="52" y="138" width="118" height="124" rx="10" fill="#FFFFFF" stroke="#111111" stroke-opacity="0.15" />
+                        <text x="68" y="168" fill="#777777" font-family="JetBrains Mono, monospace" font-size="10">CLIENT</text>
+                        <text x="68" y="192" fill="#111111" font-family="Inter, sans-serif" font-size="12.5" font-weight="500">React 18 (SPA)</text>
+                        <text x="68" y="214" fill="#666666" font-family="Noto Sans KR, sans-serif" font-size="10.5">사용자 웹 인터페이스</text>
+
+                        <line x1="170" y1="200" x2="206" y2="200" stroke="#111111" stroke-opacity="0.35" stroke-width="1.4" />
+                        <polygon points="206,196 213,200 206,204" fill="#111111" fill-opacity="0.5" />
+
+                        <rect x="213" y="138" width="154" height="124" rx="10" fill="#111111" />
+                        <text x="229" y="168" fill="#A3A3A3" font-family="JetBrains Mono, monospace" font-size="10">API &amp; AUTH</text>
+                        <text x="229" y="192" fill="#FFFFFF" font-family="Inter, sans-serif" font-size="12.5" font-weight="500">Django REST</text>
+                        <text x="229" y="214" fill="#D4D4D4" font-family="Noto Sans KR, sans-serif" font-size="10.5">인증 · 데이터 제공</text>
+
+                        <line x1="367" y1="166" x2="404" y2="132" stroke="#111111" stroke-opacity="0.35" stroke-width="1.4" />
+                        <line x1="367" y1="234" x2="404" y2="268" stroke="#111111" stroke-opacity="0.35" stroke-width="1.4" />
+
+                        <rect x="404" y="88" width="184" height="84" rx="10" fill="#FFFFFF" stroke="#111111" stroke-opacity="0.15" />
+                        <text x="420" y="114" fill="#777777" font-family="JetBrains Mono, monospace" font-size="10">STORAGE</text>
+                        <text x="420" y="136" fill="#111111" font-family="Inter, sans-serif" font-size="12.5" font-weight="500">SQLite</text>
+                        <text x="420" y="156" fill="#666666" font-family="Noto Sans KR, sans-serif" font-size="10.5">관계형 채용 데이터 저장</text>
+
+                        <rect x="404" y="228" width="184" height="84" rx="10" fill="#FFFFFF" stroke="#111111" stroke-opacity="0.15" />
+                        <text x="420" y="254" fill="#777777" font-family="JetBrains Mono, monospace" font-size="10">ASYNC PIPELINE</text>
+                        <text x="420" y="276" fill="#111111" font-family="Inter, sans-serif" font-size="12.5" font-weight="500">Celery + Redis</text>
+                        <text x="420" y="296" fill="#666666" font-family="Noto Sans KR, sans-serif" font-size="10.5">BS4 · JSON API 크롤링/메일</text>
+                    </svg>
+                `,
+                overview:
+                    '사용자 스펙에 맞는 채용 공고를 수집하고 제공하는 구인구직 웹사이트입니다. 프로젝트 총괄 및 백엔드 개발을 맡아 데이터 수집 파이프라인, 데이터베이스 설계, REST API 연동, 비동기 작업 분리를 구현했습니다.',
+                archNodes: [
+                    {
+                        id: 'yc-client',
+                        stage: 'CLIENT',
+                        name: 'React 18 (SPA)',
+                        role: '사용자 웹 인터페이스',
+                        next: ['yc-drf'],
+                        prev: [],
+                        detail: '사용자 스펙 필터링과 채용 공고 조회를 제공하는 싱글 페이지 애플리케이션입니다.',
+                        tech: ['React 18', 'SPA', 'Axios'],
+                        input: '사용자 스펙 필터 조건 입력 (기술 스택, 직종 등)',
+                        output: 'HTTP 요청 → DRF REST API',
+                    },
+                    {
+                        id: 'yc-drf',
+                        stage: 'API SERVER',
+                        name: 'Django REST Framework',
+                        role: 'REST API 인증 · 데이터 제공',
+                        next: ['yc-sqlite', 'yc-celery'],
+                        prev: ['yc-client'],
+                        detail: '프론트엔드와 백엔드를 연결하는 REST API를 설계·구현하고 인증 및 공고 조회 엔드포인트를 제공합니다.',
+                        tech: ['Django REST Framework', 'JWT Auth', 'Serializer'],
+                        input: '클라이언트 HTTP 요청 (필터·인증)',
+                        output: 'JSON 응답 · DB 쿼리 · Celery Task 발행',
+                    },
+                    {
+                        id: 'yc-sqlite',
+                        stage: 'DATABASE',
+                        name: 'SQLite',
+                        role: '관계형 데이터 저장',
+                        next: [],
+                        prev: ['yc-drf'],
+                        detail: '수집된 채용 공고와 사용자 스펙·조회 정보를 효율적으로 관리하기 위한 관계형 DB 스키마를 설계·구축했습니다.',
+                        tech: ['SQLite', 'Django ORM', 'Migration'],
+                        input: 'DRF ORM 쿼리 / Crawler INSERT',
+                        output: '채용 공고 · 사용자 데이터 조회 결과',
+                    },
+                    {
+                        id: 'yc-celery',
+                        stage: 'ASYNC WORKER',
+                        name: 'Celery + Redis',
+                        role: '비동기 작업 · 메시지 브로커 · 크롤링/이메일',
+                        next: ['yc-crawler'],
+                        prev: ['yc-drf'],
+                        detail: '채용 공고 크롤링과 이메일 발송을 Celery 워커와 Redis 브로커로 분리해 API 요청 응답 지연을 줄였습니다.',
+                        tech: ['Celery', 'Redis', 'Beat Scheduler'],
+                        input: 'DRF에서 발행된 Task 메시지',
+                        output: '크롤러 실행 · 이메일 발송 트리거',
+                    },
+                    {
+                        id: 'yc-crawler',
+                        stage: 'DATA COLLECTION',
+                        name: '크롤러 / BeautifulSoup4 & JSON API',
+                        role: '정적 HTML 파싱 · 사람인/잡코리아 등 JSON API 분석',
+                        next: ['yc-sqlite'],
+                        prev: ['yc-celery'],
+                        detail: 'Selenium 기반 수집과 더불어 정적 HTML은 BeautifulSoup4로 파싱하고, JSON 응답이 가능한 대상은 REST 요청 방식으로 전환했습니다.',
+                        tech: ['BeautifulSoup4', 'Selenium', 'requests'],
+                        input: 'Celery Task (수집 대상 URL · 파라미터)',
+                        output: '파싱된 채용 공고 JSON → SQLite',
+                    },
+                ],
+                contributions: [
+                    {
+                        num: '01',
+                        title: '채용 공고 수집',
+                        body: 'Selenium 기반 웹 크롤링 시스템을 구축하고, 수집 대상의 기술 구조에 맞게 데이터 접근 방식을 구분했습니다.',
+                    },
+                    {
+                        num: '02',
+                        title: '데이터베이스 설계',
+                        body: '수집된 채용 정보의 효율적인 관리를 위한 DB 아키텍처를 설계하고 구축했습니다.',
+                    },
+                    {
+                        num: '03',
+                        title: '서비스 연동 및 총괄',
+                        body: '프론트엔드와 백엔드를 연결하는 REST API를 설계·구현하고 팀 일정 및 협업을 이끌었습니다.',
+                    },
+                ],
+                decisions: [
+                    {
+                        title: '사이트 구조별 수집 전략 분리',
+                        body: '정적 HTML은 BeautifulSoup으로 파싱하고, JSON 응답을 활용할 수 있는 경우(사람인·잡코리아 등 네트워크 요청 분석 기반) REST API 요청 방식으로 전환했습니다. 봇 감지로 접근이 제한된 사이트에서는 네트워크 요청 구조를 분석해 수집 안정성을 높였습니다.',
+                    },
+                    {
+                        title: '응답성 중심의 비동기 파이프라인 분리',
+                        body: '시간이 오래 걸리는 채용 공고 크롤링과 이메일 발송 작업을 동기 요청 흐름에서 떼어내 Celery + Redis 워커로 분리함으로써 API 응답 지연을 줄였습니다.',
+                    },
+                ],
+            },
+            {
+                id: 'little-boss',
+                accent: '#2A60A8',
+                index: '02',
+                route: '#/little-boss',
+                demoVideo: 'LittleBoss_Demo_Video.mp4',
+                navTitle: '02 / 리틀 보스',
+                title: '리틀 보스',
+                subtitle: 'LLM 기반 행정서류 요약 및 마감 알림 서비스',
+                period: '2026.03 – 2026.06',
+                role: '프로젝트 총괄 · 백엔드/클라우드 설계',
+                slotLabel: '02 / 리틀 보스',
+                placeholderHint: 'AWS Lambda · S3 · Textract · Bedrock · SNS',
+                customImage: 'LB_Code.png',
+                placeholderSvg: `
+                    <svg viewBox="0 0 640 400" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <rect width="640" height="400" fill="#F6F6F5" />
+                        <rect x="210" y="34" width="220" height="54" rx="9" fill="#FFFFFF" stroke="#111111" stroke-opacity="0.15" />
+                        <text x="320" y="57" text-anchor="middle" fill="#111111" font-family="Noto Sans KR, sans-serif" font-size="12" font-weight="500">Client · 서류 업로드</text>
+                        <text x="320" y="75" text-anchor="middle" fill="#666666" font-family="Inter, sans-serif" font-size="10">S3 Presigned PUT</text>
+
+                        <line x1="320" y1="88" x2="320" y2="108" stroke="#111111" stroke-opacity="0.35" stroke-width="1.3" />
+                        <rect x="210" y="108" width="220" height="48" rx="9" fill="#FFFFFF" stroke="#111111" stroke-opacity="0.15" />
+                        <text x="320" y="129" text-anchor="middle" fill="#111111" font-family="Inter, sans-serif" font-size="12" font-weight="500">Amazon S3</text>
+                        <text x="320" y="146" text-anchor="middle" fill="#666666" font-family="Noto Sans KR, sans-serif" font-size="10">업로드 파일 저장</text>
+
+                        <line x1="265" y1="156" x2="170" y2="184" stroke="#111111" stroke-opacity="0.3" stroke-width="1.2" />
+                        <line x1="375" y1="156" x2="470" y2="184" stroke="#111111" stroke-opacity="0.3" stroke-width="1.2" />
+
+                        <rect x="64" y="184" width="212" height="52" rx="9" fill="#FFFFFF" stroke="#111111" stroke-opacity="0.14" />
+                        <text x="170" y="206" text-anchor="middle" fill="#111111" font-family="Inter, sans-serif" font-size="11.5" font-weight="500">Lambda OCR</text>
+                        <text x="170" y="224" text-anchor="middle" fill="#666666" font-family="Noto Sans KR, sans-serif" font-size="10">전처리 / OCR 처리</text>
+
+                        <rect x="364" y="184" width="212" height="52" rx="9" fill="#FFFFFF" stroke="#111111" stroke-opacity="0.14" />
+                        <text x="470" y="206" text-anchor="middle" fill="#111111" font-family="Inter, sans-serif" font-size="11.5" font-weight="500">Amazon Textract</text>
+                        <text x="470" y="224" text-anchor="middle" fill="#666666" font-family="Noto Sans KR, sans-serif" font-size="10">문자 인식 서비스</text>
+
+                        <line x1="170" y1="236" x2="170" y2="256" stroke="#111111" stroke-opacity="0.3" stroke-width="1.2" />
+                        <line x1="470" y1="236" x2="470" y2="256" stroke="#111111" stroke-opacity="0.3" stroke-width="1.2" />
+
+                        <rect x="64" y="256" width="212" height="52" rx="9" fill="#FFFFFF" stroke="#111111" stroke-opacity="0.14" />
+                        <text x="170" y="278" text-anchor="middle" fill="#111111" font-family="Inter, sans-serif" font-size="11.5" font-weight="500">Lambda AI Analyzer</text>
+                        <text x="170" y="296" text-anchor="middle" fill="#666666" font-family="Noto Sans KR, sans-serif" font-size="10">문서 분석 / 요약 로직</text>
+
+                        <rect x="364" y="256" width="212" height="52" rx="9" fill="#FFFFFF" stroke="#111111" stroke-opacity="0.14" />
+                        <text x="470" y="278" text-anchor="middle" fill="#111111" font-family="Inter, sans-serif" font-size="11.5" font-weight="500">Amazon Bedrock</text>
+                        <text x="470" y="296" text-anchor="middle" fill="#666666" font-family="Noto Sans KR, sans-serif" font-size="10">생성형 LLM</text>
+
+                        <line x1="170" y1="308" x2="265" y2="332" stroke="#111111" stroke-opacity="0.35" stroke-width="1.2" />
+                        <line x1="470" y1="308" x2="375" y2="332" stroke="#111111" stroke-opacity="0.35" stroke-width="1.2" />
+
+                        <rect x="175" y="330" width="290" height="46" rx="9" fill="#111111" />
+                        <text x="320" y="350" text-anchor="middle" fill="#FFFFFF" font-family="Inter, sans-serif" font-size="11.5" font-weight="500">Lambda Executor → DynamoDB · Calendar · SNS</text>
+                        <text x="320" y="366" text-anchor="middle" fill="#CCCCCC" font-family="Noto Sans KR, sans-serif" font-size="9.5">결과 저장 / 일정 연동 / 사용자 알림</text>
+                    </svg>
+                `,
+                overview:
+                    '행정서류를 업로드하면 OCR과 생성형 LLM으로 핵심 내용을 요약하고 마감 일정을 관리·알림하는 AWS 서버리스 서비스입니다. 프로젝트 총괄 및 백엔드/클라우드 아키텍처 설계를 담당했습니다.',
+                archNodes: [
+                    {
+                        id: 'lb-client',
+                        stage: 'CLIENT',
+                        name: 'Client · 서류 업로드',
+                        role: 'S3 Presigned URL 직접 PUT 업로드',
+                        next: ['lb-s3'],
+                        prev: [],
+                        detail: 'API Gateway 페이로드 제한을 우회하기 위해 발급받은 S3 Presigned URL로 클라이언트가 서류 파일을 직접 PUT 업로드합니다.',
+                        tech: ['S3 Presigned URL', 'HTTP PUT', 'REST API'],
+                        input: '사용자 서류 파일 (PDF / 이미지)',
+                        output: 'S3 직접 PUT 업로드 → 저장 완료',
+                    },
+                    {
+                        id: 'lb-s3',
+                        stage: 'STORAGE',
+                        name: 'Amazon S3',
+                        role: '업로드 파일 저장 · 이벤트 트리거',
+                        next: ['lb-lambda-ocr', 'lb-textract'],
+                        prev: ['lb-client'],
+                        detail: '업로드된 행정서류 원본 파일을 저장하고 후속 데이터 처리 파이프라인을 연결합니다. 업로드 실패 시 정리 로직을 적용했습니다.',
+                        tech: ['Amazon S3', 'Presigned URL', 'S3 Event Trigger'],
+                        input: '클라이언트 Presigned PUT 업로드',
+                        output: '파일 저장 → Lambda OCR · Textract 트리거',
+                    },
+                    {
+                        id: 'lb-lambda-ocr',
+                        stage: 'DATA PROCESSING',
+                        name: 'Lambda OCR',
+                        role: '전처리 / OCR 처리',
+                        next: ['lb-ai-analyzer'],
+                        prev: ['lb-s3'],
+                        detail: '서류 이미지/문서 전처리 및 OCR 추출 파이프라인을 담당합니다.',
+                        tech: ['AWS Lambda', 'Python', 'Pillow'],
+                        input: 'S3 업로드 이벤트 · 서류 파일 경로',
+                        output: 'OCR 추출 텍스트 → AI Analyzer',
+                    },
+                    {
+                        id: 'lb-textract',
+                        stage: 'DATA PROCESSING',
+                        name: 'Amazon Textract',
+                        role: '문자 인식 서비스',
+                        next: ['lb-bedrock'],
+                        prev: ['lb-s3'],
+                        detail: '행정서류 텍스트 및 구조화 데이터를 인식하는 AWS 관리형 문자 인식 서비스입니다.',
+                        tech: ['Amazon Textract', 'AWS SDK', 'boto3'],
+                        input: 'S3 업로드된 행정서류',
+                        output: '구조화된 텍스트 · 폼 데이터 → Bedrock',
+                    },
+                    {
+                        id: 'lb-ai-analyzer',
+                        stage: 'AI INTELLIGENCE',
+                        name: 'Lambda AI Analyzer',
+                        role: '문서 분석 / 요약 로직',
+                        next: ['lb-executor'],
+                        prev: ['lb-lambda-ocr'],
+                        detail: '추출된 서류 텍스트를 바탕으로 마감일·필수 항목·요약 결과를 가공합니다.',
+                        tech: ['AWS Lambda', 'Python', 'Prompt Engineering'],
+                        input: 'Lambda OCR 추출 텍스트',
+                        output: '마감일 · 체크리스트 · 요약 결과 → Executor',
+                    },
+                    {
+                        id: 'lb-bedrock',
+                        stage: 'AI INTELLIGENCE',
+                        name: 'Amazon Bedrock',
+                        role: '생성형 LLM',
+                        next: ['lb-executor'],
+                        prev: ['lb-textract'],
+                        detail: '생성형 LLM을 활용해 복잡한 행정서류를 이해하기 쉽게 요약하고 핵심 마감 정보를 추출합니다.',
+                        tech: ['Amazon Bedrock', 'Claude API', 'LLM'],
+                        input: 'Textract 추출 텍스트',
+                        output: '요약문 · 핵심 정보 → Executor',
+                    },
+                    {
+                        id: 'lb-executor',
+                        stage: 'ORCHESTRATION',
+                        name: 'Lambda Executor',
+                        role: '결과 저장 / 서비스 실행',
+                        next: ['lb-dynamodb', 'lb-calendar', 'lb-sns'],
+                        prev: ['lb-ai-analyzer', 'lb-bedrock'],
+                        detail: '분석·요약 결과를 취합해 DynamoDB 저장, Google Calendar 일정 연동, SNS/SES 알림 발송을 실행합니다.',
+                        tech: ['AWS Lambda', 'Python', 'boto3'],
+                        input: 'AI Analyzer · Bedrock 분석 결과',
+                        output: 'DynamoDB 저장 · Calendar 연동 · SNS 발행',
+                    },
+                    {
+                        id: 'lb-dynamodb',
+                        stage: 'DATABASE',
+                        name: 'DynamoDB',
+                        role: '분석 결과 저장',
+                        next: [],
+                        prev: ['lb-executor'],
+                        detail: '문서 요약 결과, 체크리스트 상태 및 마감 정보를 서버리스 NoSQL 테이블에 저장합니다.',
+                        tech: ['DynamoDB', 'NoSQL', 'boto3'],
+                        input: 'Executor 분석 결과 (JSON)',
+                        output: '분석 결과 영구 저장',
+                    },
+                    {
+                        id: 'lb-calendar',
+                        stage: 'CONNECTED SERVICE',
+                        name: 'Google Calendar',
+                        role: '일정 연동',
+                        next: [],
+                        prev: ['lb-executor'],
+                        detail: '추출된 행정서류 마감 일정을 사용자 Google Calendar 일정과 연동합니다.',
+                        tech: ['Google Calendar API', 'OAuth 2.0'],
+                        input: '마감 일정 데이터 (Executor)',
+                        output: '사용자 캘린더 이벤트 생성',
+                    },
+                    {
+                        id: 'lb-sns',
+                        stage: 'NOTIFICATION',
+                        name: 'SNS / SES',
+                        role: '사용자 알림 · user_id FilterPolicy',
+                        next: [],
+                        prev: ['lb-executor'],
+                        detail: 'SNS Topic과 user_id FilterPolicy 구독을 통해 사용자별 개인화 마감 및 처리 알림을 전달합니다.',
+                        tech: ['Amazon SNS', 'SES', 'FilterPolicy'],
+                        input: 'Executor 발행 메시지 + user_id',
+                        output: '사용자별 맞춤 이메일 · 푸시 알림',
+                    },
+                ],
+                problemSolving: [
+                    {
+                        code: '01 · 10MB 업로드 한도',
+                        title: 'S3 Presigned URL 직접 PUT 업로드 및 실패 시 정리 로직',
+                        body: 'API Gateway 요청 페이로드(10MB) 한도를 고려해 서버를 경유하지 않고 S3 Presigned URL로 직접 PUT 업로드하도록 경로를 분리했으며, 처리 또는 업로드 실패 시 잔여 객체를 정리하는 로직을 설계했습니다.',
+                    },
+                    {
+                        code: '02 · 이메일 알림 권한 제약',
+                        title: 'SNS Topic + user_id FilterPolicy 구독으로 개인화 알림 구성',
+                        body: 'SES 직접 발송 시 발생한 IAM 권한 경계 제약을 해결하기 위해 SNS Topic 기반 발행과 user_id FilterPolicy 필터링 구독 구조를 적용해 사용자별 맞춤형 알림을 안정적으로 라우팅했습니다.',
+                    },
+                    {
+                        code: '03 · API 변경 비용 관리',
+                        title: '기존 PATCH 체크리스트 set_completed 분기 재사용',
+                        body: '신규 API 라우트를 무분별하게 추가하는 대신 기존 PATCH 체크리스트 경로의 set_completed 분기를 재사용해 인프라 및 API 변경 범위를 최소화했습니다.',
+                    },
+                ],
+            },
+            {
+                id: 'eco-mind',
+                accent: '#1A7A4A',
+                index: '03',
+                route: '#/eco-mind',
+                navTitle: '03 / ECO-MIND',
+                title: 'ECO-MIND',
+                subtitle: '시선 트래킹 및 센서 기반 학습 몰입도 측정 웹서비스',
+                period: '2026.03 – 2026.06',
+                role: '백엔드 개발 · 센서 데이터 처리',
+                slotLabel: '03 / ECO-MIND',
+                placeholderHint: 'Arduino · MQTT (Mosquitto) · Flask · MediaPipe',
+                customImage: 'Eco-Mind_Code.png',
+                demoVideo: 'ECO_MIND_Demo_Video.mp4',
+                placeholderSvg: `
+                    <svg viewBox="0 0 640 400" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <rect width="640" height="400" fill="#F6F6F5" />
+                        <rect x="52" y="102" width="176" height="196" rx="12" fill="#FFFFFF" stroke="#111111" stroke-opacity="0.15" />
+                        <text x="70" y="130" fill="#777777" font-family="JetBrains Mono, monospace" font-size="10">SENSOR / WEBCAM</text>
+                        <text x="70" y="156" fill="#111111" font-family="Inter, sans-serif" font-size="12.5" font-weight="500">Arduino Uno + MediaPipe</text>
+                        <text x="70" y="182" fill="#666666" font-family="Noto Sans KR, sans-serif" font-size="10.5">• CdS 조도 센서</text>
+                        <text x="70" y="202" fill="#666666" font-family="Noto Sans KR, sans-serif" font-size="10.5">• 마이크/소음 · 초음파/진동</text>
+                        <text x="70" y="222" fill="#666666" font-family="Noto Sans KR, sans-serif" font-size="10.5">• USB-to-Serial · PySerial</text>
+                        <text x="70" y="242" fill="#666666" font-family="Noto Sans KR, sans-serif" font-size="10.5">• 웹캠 행동/시선 트래킹</text>
+
+                        <line x1="228" y1="200" x2="262" y2="200" stroke="#111111" stroke-opacity="0.35" stroke-width="1.4" />
+                        <polygon points="262,196 269,200 262,204" fill="#111111" fill-opacity="0.5" />
+
+                        <rect x="269" y="118" width="154" height="164" rx="12" fill="#111111" />
+                        <text x="287" y="146" fill="#A3A3A3" font-family="JetBrains Mono, monospace" font-size="10">MQTT + BACKEND</text>
+                        <text x="287" y="172" fill="#FFFFFF" font-family="Inter, sans-serif" font-size="12.5" font-weight="500">Mosquitto + Flask</text>
+                        <text x="287" y="198" fill="#D4D4D4" font-family="Noto Sans KR, sans-serif" font-size="10.5">Python 3.8+ REST API</text>
+                        <text x="287" y="218" fill="#D4D4D4" font-family="Noto Sans KR, sans-serif" font-size="10.5">메시지 수신 및 연동</text>
+                        <text x="287" y="246" fill="#A3A3A3" font-family="JetBrains Mono, monospace" font-size="10">.env 시리얼 경로 관리</text>
+
+                        <line x1="423" y1="200" x2="457" y2="200" stroke="#111111" stroke-opacity="0.35" stroke-width="1.4" />
+                        <polygon points="457,196 464,200 457,204" fill="#111111" fill-opacity="0.5" />
+
+                        <rect x="464" y="118" width="124" height="164" rx="12" fill="#FFFFFF" stroke="#111111" stroke-opacity="0.15" />
+                        <text x="480" y="146" fill="#777777" font-family="JetBrains Mono, monospace" font-size="10">AI &amp; UI</text>
+                        <text x="480" y="172" fill="#111111" font-family="Noto Sans KR, sans-serif" font-size="12" font-weight="500">집중도 분석</text>
+                        <text x="480" y="194" fill="#666666" font-family="Noto Sans KR, sans-serif" font-size="10.5">맞춤형 피드백</text>
+                        <text x="480" y="226" fill="#666666" font-family="Inter, sans-serif" font-size="10">HTML5 · CSS3</text>
+                        <text x="480" y="244" fill="#666666" font-family="Inter, sans-serif" font-size="10">JS · Canvas</text>
+                    </svg>
+                `,
+                overview:
+                    '환경 센서(조도·소음·초음파·진동)와 웹캠 기반 시선·행동 데이터를 결합해 학습 몰입도를 측정하고 맞춤형 피드백을 제공하는 웹서비스입니다. 백엔드 개발 및 센서 데이터 처리를 담당했습니다.',
+                archNodes: [
+                    {
+                        id: 'em-sensors',
+                        stage: 'HARDWARE / SENSORS',
+                        name: 'Arduino Uno · 센서 & PySerial',
+                        role: 'CdS 조도 · 마이크/소음 · 초음파·진동 · USB-to-Serial',
+                        next: ['em-mqtt'],
+                        prev: [],
+                        detail: 'Arduino Uno에 연결된 CdS 조도 센서, 마이크/소음 센서, 초음파·진동 센서 데이터를 USB-to-Serial 및 PySerial로 수집합니다.',
+                        tech: ['Arduino Uno', 'PySerial', 'USB-to-Serial'],
+                        input: 'CdS · 마이크 · 초음파 · 진동 센서 신호',
+                        output: '시리얼 데이터 → MQTT 발행',
+                    },
+                    {
+                        id: 'em-webcam',
+                        stage: 'VISION / GAZE',
+                        name: 'MediaPipe 시선/행동 트래킹',
+                        role: '웹캠 기반 행동 · 눈동자 데이터',
+                        next: ['em-flask'],
+                        prev: [],
+                        detail: '웹캠 영상에서 MediaPipe를 활용해 학습자의 시선 방향과 행동 패턴 데이터를 추출합니다.',
+                        tech: ['MediaPipe', 'OpenCV', 'Python'],
+                        input: '웹캠 영상 스트림 (실시간)',
+                        output: '시선 좌표 · 행동 패턴 데이터 → Flask',
+                    },
+                    {
+                        id: 'em-mqtt',
+                        stage: 'MESSAGE BROKER',
+                        name: 'MQTT (Mosquitto)',
+                        role: '센서 메시지 발행 · 브로커 중계',
+                        next: ['em-flask'],
+                        prev: ['em-sensors'],
+                        detail: '수집된 센서/통신 데이터를 Mosquitto MQTT 브로커를 통해 백엔드 서버로 전달합니다.',
+                        tech: ['MQTT', 'Mosquitto', 'paho-mqtt'],
+                        input: '센서 시리얼 데이터 (PySerial)',
+                        output: 'MQTT 메시지 발행 → Flask 구독',
+                    },
+                    {
+                        id: 'em-flask',
+                        stage: 'BACKEND SERVER',
+                        name: 'Flask REST API (Python 3.8+)',
+                        role: '메시지 수신 · 상태 연동 · API 제공',
+                        next: ['em-ai-ui'],
+                        prev: ['em-mqtt', 'em-webcam'],
+                        detail: 'MQTT 메시지 수신과 시선·행동 분석 결과를 Flask 백엔드에서 통합 처리하고 프론트엔드와 연동합니다.',
+                        tech: ['Flask', 'Python 3.8+', 'paho-mqtt', 'REST API'],
+                        input: 'MQTT 메시지 · MediaPipe 분석 결과',
+                        output: 'JSON API → AI 분석 · 프론트엔드',
+                    },
+                    {
+                        id: 'em-ai-ui',
+                        stage: 'ANALYSIS & CLIENT',
+                        name: 'AI 집중도 분석 · HTML5/CSS3/JS/Canvas',
+                        role: '집중도 분석 · 맞춤형 피드백 UI',
+                        next: [],
+                        prev: ['em-flask'],
+                        detail: '학습 집중도 분석 결과를 바탕으로 사용자 맞춤형 피드백을 제공하고 Canvas/웹 UI로 시각화합니다.',
+                        tech: ['HTML5 Canvas', 'JavaScript', 'CSS3'],
+                        input: 'Flask API 집중도 분석 결과',
+                        output: '사용자 맞춤 피드백 · Canvas 시각화',
+                    },
+                ],
+                stackGroups: [
+                    {
+                        group: 'Backend',
+                        items: ['Python 3.8+', 'Flask REST API'],
+                    },
+                    {
+                        group: 'Frontend',
+                        items: ['HTML5', 'CSS3', 'JavaScript', 'JavaScript Canvas'],
+                    },
+                    {
+                        group: 'Hardware & Telemetry',
+                        items: ['Arduino Uno', 'MQTT (Mosquitto)', 'MediaPipe', 'CdS 조도 센서', '마이크/소음 센서', '초음파·진동 센서', 'PySerial', 'USB-to-Serial'],
+                    },
+                ],
+                contributions: [
+                    {
+                        num: '01',
+                        title: '센서 데이터 파이프라인',
+                        body: '초음파·진동·조도·소음 센서 데이터와 웹캠 기반 행동·눈동자 데이터의 백엔드 연동을 구현했습니다.',
+                    },
+                    {
+                        num: '02',
+                        title: 'AI 분석 서비스 연동',
+                        body: '학습 집중도 분석 결과를 서비스에 연결해 사용자 맞춤형 피드백 제공 기능을 개발했습니다.',
+                    },
+                ],
+                troubleshooting: [
+                    {
+                        title: '동적 시리얼 포트 경로 환경변수 분리',
+                        body: '연결 환경에 따라 달라지는 아두이노 시리얼 포트 경로를 .env 변수로 분리해 환경 변화에 유연하게 대응했습니다.',
+                    },
+                    {
+                        title: 'MQTT 브로커 연결 문제 진단 및 복구',
+                        body: 'MQTT 브로커 연결 중단 시 Mosquitto 프로세스 상태를 진단하고 재실행하여 통신 환경을 복구했습니다.',
+                    },
+                    {
+                        title: '서버 포트 충돌 프로세스 확인 및 해결',
+                        body: '로컬/테스트 환경에서 서버 포트 충돌이 발생할 때 점유 중인 프로세스를 확인하고 정리해 안정적으로 기동했습니다.',
+                    },
+                ],
+            },
+            {
+                id: 'neul-bom',
+                accent: '#6B5EA8',
+                index: '04',
+                route: '#/neul-bom',
+                navTitle: '04 / NEUL-BOM',
+                title: '늘봄 (NEUL-BOM)',
+                subtitle: 'AI 음성 통화 스트림 분석 기반 독거 어르신 안심케어 시스템',
+                period: '2026.03 – 2026.06',
+                role: 'PM · 백엔드 개발 · QA',
+                slotLabel: '04 / 늘봄',
+                placeholderHint: 'FastAPI · CLOVA Speech · CLOVA Studio · AWS EC2 · Flutter',
+                customImage: 'NeulBom_Code.png',
+                demoVideo: 'NeulBom_Demo_Video.mp4',
+                placeholderSvg: `
+                    <svg viewBox="0 0 640 400" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <rect width="640" height="400" fill="#F6F6F5" />
+                        <!-- RDS -->
+                        <rect x="20" y="150" width="90" height="100" rx="10" fill="#FFFFFF" stroke="#111111" stroke-opacity="0.15" />
+                        <text x="65" y="175" fill="#777777" font-family="JetBrains Mono, monospace" font-size="8.5" text-anchor="middle">RDS</text>
+                        <text x="65" y="195" fill="#111111" font-family="Noto Sans KR, sans-serif" font-size="10" font-weight="600" text-anchor="middle">PostgreSQL</text>
+                        <text x="65" y="213" fill="#666666" font-family="Noto Sans KR, sans-serif" font-size="9" text-anchor="middle">대상자 명부</text>
+                        <text x="65" y="229" fill="#666666" font-family="Noto Sans KR, sans-serif" font-size="9" text-anchor="middle">통화 일정</text>
+                        <!-- Arrow RDS -> Scheduler -->
+                        <line x1="110" y1="200" x2="130" y2="200" stroke="#111111" stroke-opacity="0.3" stroke-width="1.3" />
+                        <polygon points="130,196.5 136,200 130,203.5" fill="#111111" fill-opacity="0.45" />
+                        <!-- Scheduler -->
+                        <rect x="136" y="150" width="96" height="100" rx="10" fill="#FFFFFF" stroke="#111111" stroke-opacity="0.15" />
+                        <text x="184" y="175" fill="#777777" font-family="JetBrains Mono, monospace" font-size="8.5" text-anchor="middle">SCHEDULER</text>
+                        <text x="184" y="195" fill="#111111" font-family="Noto Sans KR, sans-serif" font-size="10" font-weight="600" text-anchor="middle">Python</text>
+                        <text x="184" y="213" fill="#666666" font-family="Noto Sans KR, sans-serif" font-size="9" text-anchor="middle">60초 폴링</text>
+                        <text x="184" y="229" fill="#666666" font-family="Noto Sans KR, sans-serif" font-size="9" text-anchor="middle">ClawOps 발신</text>
+                        <!-- Arrow Scheduler -> FastAPI -->
+                        <line x1="232" y1="200" x2="252" y2="200" stroke="#111111" stroke-opacity="0.3" stroke-width="1.3" />
+                        <polygon points="252,196.5 258,200 252,203.5" fill="#111111" fill-opacity="0.45" />
+                        <!-- FastAPI (dark, center) -->
+                        <rect x="258" y="130" width="124" height="140" rx="10" fill="#111111" />
+                        <text x="320" y="158" fill="#A3A3A3" font-family="JetBrains Mono, monospace" font-size="8.5" text-anchor="middle">REAL-TIME LAYER</text>
+                        <text x="320" y="178" fill="#FFFFFF" font-family="Inter, sans-serif" font-size="11" font-weight="600" text-anchor="middle">FastAPI EC2</text>
+                        <text x="320" y="198" fill="#D4D4D4" font-family="Noto Sans KR, sans-serif" font-size="9" text-anchor="middle">STT · LLM · TTS</text>
+                        <text x="320" y="216" fill="#A3A3A3" font-family="JetBrains Mono, monospace" font-size="8.5" text-anchor="middle">CLOVA Speech</text>
+                        <text x="320" y="234" fill="#A3A3A3" font-family="JetBrains Mono, monospace" font-size="8.5" text-anchor="middle">CLOVA Studio</text>
+                        <text x="320" y="252" fill="#A3A3A3" font-family="JetBrains Mono, monospace" font-size="8.5" text-anchor="middle">Prosody TTS</text>
+                        <!-- Arrow FastAPI -> S3 -->
+                        <line x1="382" y1="200" x2="402" y2="200" stroke="#111111" stroke-opacity="0.3" stroke-width="1.3" />
+                        <polygon points="402,196.5 408,200 402,203.5" fill="#111111" fill-opacity="0.45" />
+                        <!-- S3 -->
+                        <rect x="408" y="150" width="90" height="100" rx="10" fill="#FFFFFF" stroke="#111111" stroke-opacity="0.15" />
+                        <text x="453" y="175" fill="#777777" font-family="JetBrains Mono, monospace" font-size="8.5" text-anchor="middle">STORAGE</text>
+                        <text x="453" y="195" fill="#111111" font-family="Inter, sans-serif" font-size="10" font-weight="600" text-anchor="middle">Amazon S3</text>
+                        <text x="453" y="213" fill="#666666" font-family="Noto Sans KR, sans-serif" font-size="9" text-anchor="middle">오디오 아카이빙</text>
+                        <text x="453" y="229" fill="#666666" font-family="Noto Sans KR, sans-serif" font-size="9" text-anchor="middle">비동기 트리거</text>
+                        <!-- Arrow S3 -> Analysis -->
+                        <line x1="498" y1="200" x2="518" y2="200" stroke="#111111" stroke-opacity="0.3" stroke-width="1.3" />
+                        <polygon points="518,196.5 524,200 518,203.5" fill="#111111" fill-opacity="0.45" />
+                        <!-- Analysis -->
+                        <rect x="524" y="130" width="96" height="140" rx="10" fill="#FFFFFF" stroke="#111111" stroke-opacity="0.15" />
+                        <text x="572" y="155" fill="#777777" font-family="JetBrains Mono, monospace" font-size="8.5" text-anchor="middle">ANALYSIS</text>
+                        <text x="572" y="175" fill="#111111" font-family="Noto Sans KR, sans-serif" font-size="10" font-weight="600" text-anchor="middle">NumPy</text>
+                        <text x="572" y="193" fill="#666666" font-family="Noto Sans KR, sans-serif" font-size="9" text-anchor="middle">에코 제거</text>
+                        <text x="572" y="211" fill="#666666" font-family="Noto Sans KR, sans-serif" font-size="9" text-anchor="middle">4대 지표 산출</text>
+                        <text x="572" y="229" fill="#666666" font-family="Noto Sans KR, sans-serif" font-size="9" text-anchor="middle">기준선 비교</text>
+                        <text x="572" y="250" fill="#6B5EA8" font-family="Noto Sans KR, sans-serif" font-size="9" font-weight="600" text-anchor="middle">Flutter App</text>
+                    </svg>
+                `,
+                overview:
+                    '별도의 하드웨어 없이 기존 전화망을 활용해 매일 AI 안부 전화를 발신하고, 통화 중 발화 패턴을 분석해 보호자에게 행동 변화 리포트와 긴급 알림을 제공하는 돌봄 시스템입니다. PM·백엔드·QA를 담당했습니다.',
+                archNodes: [
+                    {
+                        id: 'nb-rds',
+                        stage: 'DATABASE',
+                        name: 'RDS PostgreSQL',
+                        role: '대상자 명부 · 통화 일정 · 동의 여부 저장',
+                        next: ['nb-scheduler'],
+                        prev: [],
+                        detail: '어르신 대상자 명부, 맞춤 통화 시각, 보호자 동의 여부를 저장합니다. Python 스케줄러가 60초 주기로 폴링하여 발신 대상을 조회합니다.',
+                        tech: ['AWS RDS', 'PostgreSQL'],
+                        input: '대상자 등록·수정 요청 (Flutter App)',
+                        output: '통화 대상 목록 → Python Scheduler',
+                    },
+                    {
+                        id: 'nb-scheduler',
+                        stage: 'CALL AUTOMATION',
+                        name: 'Python Scheduler · ClawOps API',
+                        role: '예약 발신 · 미응답 재발신 로테이션',
+                        next: ['nb-realtime'],
+                        prev: ['nb-rds'],
+                        detail: 'Python 스케줄러가 RDS를 60초 주기로 폴링하고 ClawOps API로 자동 발신합니다. 미응답 시 30분 간격 최대 2회 재발신하며, 3회 연속 미응답 시 보호자 긴급 알림을 트리거합니다.',
+                        tech: ['Python', 'ClawOps API', 'APScheduler'],
+                        input: '발신 대상 목록 (RDS 폴링)',
+                        output: '전화망 연결 → FastAPI EC2',
+                    },
+                    {
+                        id: 'nb-realtime',
+                        stage: 'REAL-TIME LAYER',
+                        name: 'FastAPI EC2 — STT·LLM·TTS 파이프라인',
+                        role: '초저지연 스트리밍 · AI 대화 처리',
+                        next: ['nb-s3'],
+                        prev: ['nb-scheduler'],
+                        detail: 'AWS EC2의 FastAPI 서버가 오디오 스트림을 수신합니다. CLOVA Speech(STT)로 발화를 전사하고, CLOVA Studio(LLM)로 공감형 응답을 생성한 뒤, Prosody TTS로 변환해 전화망에 송출합니다.',
+                        tech: ['FastAPI', 'AWS EC2', 'CLOVA Speech', 'CLOVA Studio', 'Prosody TTS'],
+                        input: '전화망 오디오 스트림',
+                        output: '전사 텍스트 → LLM 응답 → TTS 음성 송출 / 녹음본 → S3',
+                    },
+                    {
+                        id: 'nb-s3',
+                        stage: 'STORAGE',
+                        name: 'Amazon S3',
+                        role: '통화 녹음 아카이빙 · 비동기 분석 트리거',
+                        next: ['nb-analysis'],
+                        prev: ['nb-realtime'],
+                        detail: '통화 종료 즉시 전체 녹음 오디오 파일을 S3에 저장하여 데이터 유실을 방지하고, 비동기 워커가 분석 파이프라인을 트리거합니다.',
+                        tech: ['Amazon S3', 'AWS Lambda (trigger)'],
+                        input: '통화 종료 녹음 오디오',
+                        output: '아카이빙 완료 → 비동기 분석 워커 트리거',
+                    },
+                    {
+                        id: 'nb-analysis',
+                        stage: 'CONTENT ANALYSIS',
+                        name: 'Python / NumPy — 4대 지표 산출',
+                        role: '에코 제거 · 행동 변화 지표 · RDS 저장',
+                        next: ['nb-flutter'],
+                        prev: ['nb-s3'],
+                        detail: 'NumPy로 에코 제거 및 VAD 처리 후, 직전 14통 기준선 대비 4대 지표(발화 비율·응답 지연·부정 표현·미응답 위험도)를 산출해 0~100점 점수와 정상·주의·경고 등급을 RDS에 저장합니다.',
+                        tech: ['Python', 'NumPy', 'VAD', 'Echo Cancellation'],
+                        input: 'S3 오디오 + 전사 텍스트',
+                        output: '4대 지표 점수·등급 → RDS 저장 → Flutter 푸시 알림',
+                    },
+                    {
+                        id: 'nb-flutter',
+                        stage: 'CLIENT',
+                        name: 'Flutter App',
+                        role: '어르신 UI · 보호자 대시보드 · 푸시 알림',
+                        next: [],
+                        prev: ['nb-analysis'],
+                        detail: '어르신용 간단 인터페이스와 보호자용 일간·주간·월간 리포트 대시보드로 구성됩니다. 행동 변화 지표 급증 또는 연속 미응답 시 FCM 긴급 알림을 발송합니다.',
+                        tech: ['Flutter', 'FCM (Firebase Cloud Messaging)', 'Dart'],
+                        input: '분석 결과 · 긴급 알림 트리거 (RDS)',
+                        output: '보호자 리포트 UI · 푸시 알림',
+                    },
+                ],
+                stackGroups: [
+                    {
+                        group: 'Backend & AI Pipeline',
+                        items: ['Python', 'FastAPI', 'NumPy', 'ClawOps API', 'CLOVA Speech (STT)', 'CLOVA Studio (LLM)', 'Prosody TTS'],
+                    },
+                    {
+                        group: 'Infrastructure',
+                        items: ['AWS EC2', 'Amazon S3', 'RDS (PostgreSQL)'],
+                    },
+                    {
+                        group: 'Frontend',
+                        items: ['Flutter', 'Dart', 'FCM'],
+                    },
+                ],
+                contributions: [
+                    {
+                        num: '01',
+                        title: 'STT-LLM-TTS 실시간 파이프라인',
+                        body: 'FastAPI 서버에서 전화망 오디오 스트림을 수신, CLOVA Speech·CLOVA Studio·Prosody TTS를 연결한 초저지연 AI 통화 파이프라인을 구축했습니다.',
+                    },
+                    {
+                        num: '02',
+                        title: '4대 행동 변화 지표 산출 알고리즘',
+                        body: '직전 14통을 기준선으로 삼아 발화 비율·응답 지연·부정 표현·미응답 위험도를 상대 평가하고 0~100점 점수 및 3단계 등급으로 산출했습니다.',
+                    },
+                    {
+                        num: '03',
+                        title: 'QA 자동화 — 서버 2,138건 · 앱 457건',
+                        body: '발신 스케줄러 동시성, STT-LLM-TTS 예외 처리, 에코 제거 수식 경계값, 재발신 로테이션 등 전 파이프라인에 걸쳐 총 2,595건의 자동화 테스트를 설계하고 통과시켰습니다.',
+                    },
+                ],
+                troubleshooting: [
+                    {
+                        title: '전화망 에코로 인한 VAD 오탐 제거',
+                        body: 'AI TTS 음성이 전화망을 통해 되돌아오는 에코가 순수 발화 감지(VAD)를 오염시키는 문제를 NumPy 기반 에코 제거 전처리로 해결해 발화 시간 측정 정확도를 확보했습니다.',
+                    },
+                    {
+                        title: '절대값 기준의 개인차 미반영 문제',
+                        body: '어르신마다 평소 말수와 발화 속도가 달라 절대값 기준이 무의미했습니다. 직전 14통 데이터를 개인 기준선으로 삼아 변화량을 산출하는 상대 평가 방식으로 전환했습니다.',
+                    },
+                    {
+                        title: '임상 용어 사용 금지 — 표현 설계',
+                        body: '임상 검증 전 단계이므로 UI에서 의학적 "진단" 표현을 배제하고 "평소와 다른 정도"로 명시해 오해 소지를 차단했습니다.',
+                    },
+                ],
+            },
+        ];
+
+        // Load saved custom images from localStorage safely
+        (function loadSavedImages() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (!raw) return;
+                const parsed = JSON.parse(raw);
+                portfolioSections.forEach((sec) => {
+                    if (parsed && typeof parsed[sec.id] === 'string') {
+                        sec.customImage = parsed[sec.id];
+                    }
+                });
+            } catch (err) {
+                console.warn('Failed to load stored image overrides:', err);
+            }
+        })();
+
+        function saveImageOverrides() {
+            try {
+                const map = {};
+                portfolioSections.forEach((sec) => {
+                    if (sec.customImage) {
+                        map[sec.id] = sec.customImage;
+                    }
+                });
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(map));
+            } catch (err) {
+                showToast('브라우저 저장소 용량 한도로 일부 미리보기가 저장되지 않았습니다.');
+            }
+        }
+
+        function showToast(message) {
+            const toast = document.getElementById('toastBanner');
+            if (!toast) return;
+            toast.textContent = message;
+            toast.classList.remove('opacity-0', 'translate-y-2');
+            toast.classList.add('opacity-100', 'translate-y-0');
+            clearTimeout(showToast._timer);
+            showToast._timer = setTimeout(() => {
+                toast.classList.remove('opacity-100', 'translate-y-0');
+                toast.classList.add('opacity-0', 'translate-y-2');
+            }, 2200);
+        }
+
+        // =====================================================================
+        // 2. HOME GALLERY RENDERING & 16:10 IMAGE TOUCH-BOXES
+        // =====================================================================
+        const galleryViewport = document.getElementById('galleryViewport');
+        const galleryTrack = document.getElementById('galleryTrack');
+        const scrubRuler = document.getElementById('scrubRuler');
+        const slideCounter = document.getElementById('slideCounter');
+
+        function renderGalleryCards() {
+            galleryTrack.innerHTML = portfolioSections.map((item, idx) => {
+                const hasImage = Boolean(item.customImage && item.customImage.trim());
+                return `
+                    <article class="touch-box group" data-index="${idx}" data-route="${item.route}" style="--card-accent: ${toAuraColor(item.cardAura ?? item.accent)}">
+                        <div class="card-aura"></div>
+                        <div class="media-frame cursor-pointer" onclick="handleTouchBoxClick(event, '${item.route}', ${idx})">
+                            <div class="media-parallax-layer">
+                                ${hasImage
+                                    ? `<img src="${escapeAttr(item.customImage)}" alt="${escapeAttr(item.title)}" class="custom-cover" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" />
+                                       <div class="slot-drift w-full h-full relative" style="display:none;">${item.placeholderSvg}</div>`
+                                    : `<div class="slot-drift w-full h-full relative">${item.placeholderSvg}</div>`
+                                }
+                            </div>
+                            <div class="gallery-hover-label">자세히 보기 →</div>
+                        </div>
+
+                        <div class="mt-3 px-0.5 flex items-baseline justify-between gap-4 cursor-pointer" onclick="handleTouchBoxClick(event, '${item.route}', ${idx})">
+                            <div class="flex items-baseline gap-2.5 min-w-0">
+                                <span class="font-mono text-[13px] text-paper-faint shrink-0">${item.index}</span>
+                                <h2 class="text-[16px] font-medium text-paper-ink truncate group-hover:underline underline-offset-4 decoration-black/30">
+                                    ${item.id === 'profile' ? 'Profile · 박혜령' : item.title}
+                                </h2>
+                            </div>
+                            <span class="font-mono text-[13px] text-paper-muted shrink-0">${item.period}</span>
+                        </div>
+                    </article>
+                `;
+            }).join('');
+
+            computeGalleryBounds();
+            updateFluidFocusAndParallax();
+        }
+
+        // Convert any hex accent to a light pastel for the aura glow
+        function toAuraColor(hex) {
+            if (!hex || hex === 'transparent') return 'transparent';
+            const r = parseInt(hex.slice(1,3),16)/255;
+            const g = parseInt(hex.slice(3,5),16)/255;
+            const b = parseInt(hex.slice(5,7),16)/255;
+            const max = Math.max(r,g,b), min = Math.min(r,g,b), d = max - min;
+            let h = 0, s = 0, l = (max+min)/2;
+            if (d > 0) {
+                s = d / (l > 0.5 ? 2 - max - min : max + min);
+                h = max===r ? (g-b)/d+(g<b?6:0) : max===g ? (b-r)/d+2 : (r-g)/d+4;
+                h /= 6;
+            }
+            // Push lightness to 75%, boost saturation for vibrancy
+            const auraS = Math.min(100, Math.round(s * 100 * 1.6) || 20);
+            return `hsl(${Math.round(h*360)},${auraS}%,75%)`;
+        }
+
+        function escapeAttr(str) {
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;');
+        }
+
+        // =====================================================================
+        // 3. HORIZONTAL SCROLL, 3.8s AUTO-SCROLL & FLUID FOCUS PHYSICS
+        // =====================================================================
+        const AUTO_SCROLL_INTERVAL_MS = 3800;
+        const RING_CIRCUMFERENCE = 2 * Math.PI * 6; // r = 6 => ~37.7
+
+        let currentX = 0;
+        let targetX = 0;
+        let maxScrollX = 0;
+        let activeSlideIndex = 0;
+
+        let isPointerDragging = false;
+        let dragStartX = 0;
+        let dragStartTargetX = 0;
+        let dragTravelPx = 0;
+        let isRulerScrubbing = false;
+
+        // Auto-scroll state
+        let isAutoEnabled = true;
+        let isHoveringGallery = false;
+        let pauseTimerId = null;
+        let autoElapsedMs = 0;
+        let lastRafTime = performance.now();
+
+
+        function getSlideStep() {
+            const firstCard = galleryTrack.querySelector('.touch-box');
+            if (!firstCard) return 572;
+            const style = window.getComputedStyle(galleryTrack);
+            const gap = parseFloat(style.gap) || 32;
+            return firstCard.getBoundingClientRect().width + gap;
+        }
+
+        function computeGalleryBounds() {
+            if (!galleryTrack || !galleryViewport) return;
+            maxScrollX = Math.max(0, galleryTrack.scrollWidth - galleryViewport.clientWidth);
+            targetX = Math.max(0, Math.min(maxScrollX, targetX));
+            currentX = Math.max(0, Math.min(maxScrollX, currentX));
+            rebuildScrubTicks();
+        }
+
+        function goToSlide(index) {
+            const total = portfolioSections.length;
+            const wrapped = ((index % total) + total) % total;
+            activeSlideIndex = wrapped;
+            const step = getSlideStep();
+            targetX = Math.max(0, Math.min(maxScrollX, wrapped * step));
+        }
+
+        function isHomeActive() {
+            return document.body.classList.contains('mode-home');
+        }
+
+        function isModalOpen() {
+            const modal = document.getElementById('imageEditorModal');
+            return modal && !modal.classList.contains('hidden');
+        }
+
+        function isAutoPaused() {
+            return !isAutoEnabled || !isHomeActive() || isModalOpen() || isHoveringGallery || isPointerDragging || isRulerScrubbing || Boolean(pauseTimerId);
+        }
+
+        function pauseAutoFor(durationMs = 4500) {
+            autoElapsedMs = 0;
+            updateAutoIndicatorUI(0);
+            if (pauseTimerId) {
+                clearTimeout(pauseTimerId);
+            }
+            pauseTimerId = setTimeout(() => {
+                pauseTimerId = null;
+                autoElapsedMs = 0;
+            }, durationMs);
+        }
+
+        function updateAutoIndicatorUI() {}
+
+        function buildScrubRuler() {
+            // thumb only; ticks are placed by rebuildScrubTicks after bounds are known
+            scrubRuler.innerHTML = `<span id="scrubThumb" class="pointer-events-none absolute top-1/2 -translate-y-1/2 w-[2px] h-5 bg-paper-ink rounded-full" style="left:-1px"></span>`;
+        }
+
+        function rebuildScrubTicks() {
+            if (!scrubRuler) return;
+            scrubRuler.querySelectorAll('.ruler-tick').forEach(el => el.remove());
+
+            const n = portfolioSections.length;
+            const step = getSlideStep();
+            let html = '';
+
+            // 24 evenly-spaced minor ticks (absolute)
+            for (let i = 0; i <= 24; i++) {
+                const pct = (i / 24 * 100).toFixed(2);
+                html += `<span class="ruler-tick pointer-events-none absolute top-1/2 -translate-y-1/2 w-[1px] h-2 bg-black/10" style="left:${pct}%"></span>`;
+            }
+
+            // Major ticks at the exact scroll position of each slide
+            for (let i = 0; i < n; i++) {
+                const tx = Math.min(maxScrollX, i * step);
+                const pct = maxScrollX > 0
+                    ? (tx / maxScrollX * 100).toFixed(2)
+                    : (n > 1 ? (i / (n - 1) * 100).toFixed(2) : '0.00');
+                html += `<span class="ruler-tick pointer-events-none absolute top-1/2 -translate-y-1/2 w-[1px] h-3.5 bg-black/30" style="left:${pct}%"></span>`;
+            }
+
+            scrubRuler.insertAdjacentHTML('afterbegin', html);
+        }
+
+        function updateSlideCounterAndThumb() {
+            const step = getSlideStep();
+            const idx = Math.min(
+                portfolioSections.length - 1,
+                Math.max(0, Math.round(currentX / Math.max(1, step)))
+            );
+            activeSlideIndex = idx;
+            slideCounter.textContent = `${portfolioSections[idx].index} / 0${portfolioSections.length - 1}`;
+
+            const thumb = document.getElementById('scrubThumb');
+            if (thumb) {
+                const ratio = maxScrollX > 0 ? currentX / maxScrollX : 0;
+                thumb.style.left = `calc(${(ratio * 100).toFixed(2)}% - 1px)`;
+            }
+        }
+
+        function updateFluidFocusAndParallax() {
+            const cards = galleryTrack.querySelectorAll('.touch-box');
+            const centerX = galleryViewport.clientWidth / 2;
+            const step = Math.max(1, getSlideStep());
+
+            cards.forEach((card) => {
+                const rect = card.getBoundingClientRect();
+                const cardCenterX = rect.left + rect.width / 2;
+                const signedDist = Math.max(-1.4, Math.min(1.4, (cardCenterX - centerX) / step));
+                const absDist = Math.min(1, Math.abs(signedDist));
+
+                // Fluid focus scaling & vertical drift
+                const scale = 1 - absDist * 0.065; // 1.00 centered -> 0.935 off-center
+                const yOffset = absDist * 6;
+                const opacity = isHoveringGallery
+                    ? (card.matches(':hover') ? 1 : 0.5)
+                    : (1 - absDist * 0.42); // 1.00 centered -> 0.58 off-center
+
+                card.style.transform = `translate3d(0, ${yOffset.toFixed(2)}px, 0) scale(${scale.toFixed(4)})`;
+                card.style.opacity = opacity.toFixed(3);
+
+                const frame = card.querySelector('.media-frame');
+                if (frame) {
+                    const shadowAlpha = (1 - absDist) * 0.075;
+                    frame.style.boxShadow = shadowAlpha > 0.01
+                        ? `0 18px 36px -14px rgba(17, 17, 17, ${shadowAlpha.toFixed(3)})`
+                        : 'none';
+                }
+
+                const parallaxLayer = card.querySelector('.media-parallax-layer');
+                if (parallaxLayer) {
+                    const px = -signedDist * 14;
+                    parallaxLayer.style.transform = `translate3d(${px.toFixed(2)}px, 0, 0)`;
+                }
+
+                if (absDist < 0.22) {
+                    card.classList.add('is-centered');
+                } else {
+                    card.classList.remove('is-centered');
+                }
+            });
+        }
+
+        function galleryAnimationLoop(now = performance.now()) {
+            const dt = Math.min(64, now - lastRafTime);
+            lastRafTime = now;
+
+            if (isHomeActive()) {
+                if (!isAutoPaused()) {
+                    autoElapsedMs += dt;
+                    if (autoElapsedMs >= AUTO_SCROLL_INTERVAL_MS) {
+                        autoElapsedMs = 0;
+                        const nextIdx = (activeSlideIndex + 1) % portfolioSections.length;
+                        goToSlide(nextIdx);
+                    }
+                    updateAutoIndicatorUI(autoElapsedMs / AUTO_SCROLL_INTERVAL_MS);
+                } else {
+                    updateAutoIndicatorUI(0);
+                }
+
+                // Smooth spring-like interpolation
+                currentX += (targetX - currentX) * 0.095;
+                if (Math.abs(targetX - currentX) < 0.05) {
+                    currentX = targetX;
+                }
+                galleryTrack.style.transform = `translate3d(${-currentX.toFixed(2)}px, 0, 0)`;
+
+                updateFluidFocusAndParallax();
+                updateSlideCounterAndThumb();
+            }
+
+            requestAnimationFrame(galleryAnimationLoop);
+        }
+
+        // Hover pause/resume on gallery
+        galleryViewport.addEventListener('pointerenter', () => {
+            isHoveringGallery = true;
+        });
+        galleryViewport.addEventListener('pointerleave', () => {
+            isHoveringGallery = false;
+        });
+
+        // Vertical wheel translates smoothly to horizontal scroll
+        galleryViewport.addEventListener('wheel', (e) => {
+            if (!isHomeActive()) return;
+            e.preventDefault();
+            pauseAutoFor(4500);
+            const delta = Math.abs(e.deltaY) > Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
+            targetX = Math.max(0, Math.min(maxScrollX, targetX + delta * 1.1));
+        }, { passive: false });
+
+        // Drag scroll on gallery
+        galleryViewport.addEventListener('pointerdown', (e) => {
+            if (!isHomeActive() || e.target.closest('button')) return;
+            isPointerDragging = true;
+            dragTravelPx = 0;
+            dragStartX = e.clientX;
+            dragStartTargetX = targetX;
+            galleryViewport.classList.add('is-dragging');
+            pauseAutoFor(4500);
+        });
+
+        window.addEventListener('pointermove', (e) => {
+            if (isPointerDragging) {
+                const dx = e.clientX - dragStartX;
+                dragTravelPx = Math.max(dragTravelPx, Math.abs(dx));
+                targetX = Math.max(0, Math.min(maxScrollX, dragStartTargetX - dx * 1.25));
+            } else if (isRulerScrubbing) {
+                scrubToClientX(e.clientX);
+            }
+        });
+
+        window.addEventListener('pointerup', () => {
+            if (isPointerDragging) {
+                isPointerDragging = false;
+                galleryViewport.classList.remove('is-dragging');
+                pauseAutoFor(4500);
+            }
+            if (isRulerScrubbing) {
+                isRulerScrubbing = false;
+                pauseAutoFor(4500);
+            }
+        });
+
+        function scrubToClientX(clientX) {
+            const rect = scrubRuler.getBoundingClientRect();
+            const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / Math.max(1, rect.width)));
+            targetX = ratio * maxScrollX;
+        }
+
+        scrubRuler.addEventListener('pointerdown', (e) => {
+            if (!isHomeActive()) return;
+            isRulerScrubbing = true;
+            pauseAutoFor(4500);
+            scrubToClientX(e.clientX);
+        });
+
+        document.getElementById('prevSlideBtn').addEventListener('click', () => {
+            pauseAutoFor(4500);
+            goToSlide(activeSlideIndex - 1);
+        });
+
+        document.getElementById('nextSlideBtn').addEventListener('click', () => {
+            pauseAutoFor(4500);
+            goToSlide(activeSlideIndex + 1);
+        });
+
+        // Clicking a touch-box navigates to its dedicated detail view
+        window.handleTouchBoxClick = function(event, route, index) {
+            if (dragTravelPx > 8) {
+                event.preventDefault();
+                return;
+            }
+            // Center smoothly if off-center, or navigate immediately when centered
+            if (typeof index === 'number' && Math.abs(index - activeSlideIndex) > 0 && galleryViewport.clientWidth > 640) {
+                pauseAutoFor(4500);
+                goToSlide(index);
+                setTimeout(() => {
+                    window.location.hash = route;
+                }, 180);
+                return;
+            }
+            window.location.hash = route;
+        };
+
+        // Keyboard left/right navigation on Home view
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                if (isModalOpen()) {
+                    closeImageModal();
+                } else if (!isHomeActive()) {
+                    window.location.hash = '#/';
+                }
+                return;
+            }
+            if (!isHomeActive() || isModalOpen()) return;
+            if (e.key === 'ArrowRight') {
+                e.preventDefault();
+                pauseAutoFor(4500);
+                goToSlide(activeSlideIndex + 1);
+            } else if (e.key === 'ArrowLeft') {
+                e.preventDefault();
+                pauseAutoFor(4500);
+                goToSlide(activeSlideIndex - 1);
+            }
+        });
+
+        window.addEventListener('resize', () => {
+            computeGalleryBounds();
+            updateFluidFocusAndParallax();
+            updateSlideCounterAndThumb();
+        });
+
+        // =====================================================================
+        // 4. DEDICATED DETAIL PAGES & FULL PORTFOLIO VIEW
+        // =====================================================================
+        const homeView = document.getElementById('homeView');
+        const detailView = document.getElementById('detailView');
+        const detailContent = document.getElementById('detailContent');
+        const allContentView = document.getElementById('allContentView');
+        const allContentContainer = document.getElementById('allContentContainer');
+
+        // Track selected architecture node per project
+        const selectedArchNodeMap = {
+            yourconnect: 'yc-drf',
+            'little-boss': 'lb-s3',
+            'eco-mind': 'em-flask',
+            'neul-bom': 'nb-realtime',
+        };
+
+        function renderArchitectureInspector(section) {
+            if (!section.archNodes || !section.archNodes.length) return '';
+            const selectedId = selectedArchNodeMap[section.id] || section.archNodes[0].id;
+            const activeNode = section.archNodes.find((n) => n.id === selectedId) || section.archNodes[0];
+            const relatedIds = new Set([activeNode.id, ...(activeNode.prev || []), ...(activeNode.next || [])]);
+
+            return `
+                <div id="arch-inspector-${section.id}" class="mt-10 pt-8 border-t border-black/10">
+                    <div class="flex flex-wrap items-baseline justify-between gap-2 mb-4">
+                        <div>
+                            <p class="font-mono text-[13px] uppercase tracking-wider text-paper-faint">Interactive Architecture</p>
+                            <h2 class="text-[20px] font-medium text-paper-ink mt-0.5">시스템 아키텍처 노드 탐색</h2>
+                        </div>
+                        <span class="font-mono text-[13px] text-paper-muted">노드를 클릭해 흐름과 설계 의도 확인</span>
+                    </div>
+
+                    ${section.placeholderSvg ? `
+                    <div class="mb-5 rounded-xl overflow-hidden border border-black/[0.08] bg-[#F6F6F5]">
+                        ${section.placeholderSvg}
+                    </div>
+                    ` : ''}
+
+                    <div class="arch-inspector-layout">
+                        <div class="arch-nodes-col">
+                            ${section.archNodes.map((node) => {
+                                const isSelected = node.id === activeNode.id;
+                                const isRelated = !isSelected && relatedIds.has(node.id);
+                                const isDimmed = !relatedIds.has(node.id);
+                                return `
+                                    <button type="button"
+                                        data-node-id="${node.id}"
+                                        onclick="selectArchNode('${section.id}', '${node.id}')"
+                                        class="arch-node-btn w-full text-left p-3 rounded-xl border border-black/10 cursor-pointer ${isSelected ? 'is-selected' : ''} ${isRelated ? 'is-related' : ''} ${isDimmed ? 'is-dimmed' : ''}">
+                                        <div class="arch-nd-stage font-mono text-[11px] ${isSelected ? 'text-white/60' : 'text-black/30'}">${node.stage} · ${node.id}</div>
+                                        <div class="arch-nd-name text-[15px] font-medium mt-0.5 ${isSelected ? 'text-white' : 'text-black/50'}">${node.name}</div>
+                                        <div class="arch-nd-role text-[13.5px] mt-0.5 ${isSelected ? 'text-white/70' : 'text-black/30'}">${node.role}</div>
+                                    </button>
+                                `;
+                            }).join('')}
+                        </div>
+
+                        <div class="arch-popup" id="arch-popup-${section.id}" data-node="${activeNode.id}" style="opacity:0">
+                            <div class="arch-popup-arrow"></div>
+                            <div class="arch-popup-inner">
+                                ${archDetailInnerHtml(activeNode, section.archNodes)}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function archDetailInnerHtml(node, nodes) {
+            const nodeMap = {};
+            (nodes || []).forEach((n) => { nodeMap[n.id] = n.name; });
+
+            // A: 연결 흐름
+            const prevChips = (node.prev && node.prev.length)
+                ? node.prev.map((id) => `<span class="arch-flow-chip" title="${nodeMap[id] || id}">${nodeMap[id] || id}</span>`).join('<span class="arch-flow-arr">/</span>')
+                : '<span class="arch-flow-chip arch-flow-root">ROOT</span>';
+            const nextChips = (node.next && node.next.length)
+                ? node.next.map((id) => `<span class="arch-flow-chip" title="${nodeMap[id] || id}">${nodeMap[id] || id}</span>`).join('<span class="arch-flow-arr">/</span>')
+                : '<span class="arch-flow-chip arch-flow-terminal">TERMINAL</span>';
+
+            // B: 기술 태그
+            const techHtml = (node.tech && node.tech.length)
+                ? `<div class="mt-3 pt-3 border-t border-black/[0.07]">
+                    <div class="font-mono text-[10.5px] uppercase tracking-wider text-paper-faint mb-2">기술</div>
+                    <div class="flex flex-wrap gap-1.5">
+                        ${node.tech.map((t) => `<span class="stack-chip text-[13px]">${t}</span>`).join('')}
+                    </div>
+                   </div>`
+                : '';
+
+            // C: 입출력
+            const ioHtml = (node.input || node.output)
+                ? `<div class="mt-3 pt-3 border-t border-black/[0.07]">
+                    <div class="font-mono text-[10.5px] uppercase tracking-wider text-paper-faint mb-2">입출력</div>
+                    <div class="grid grid-cols-[28px_1fr] gap-x-3 gap-y-1.5">
+                        ${node.input  ? `<span class="font-mono text-[10.5px] uppercase tracking-wider text-paper-faint pt-0.5">In</span><span class="text-[14px] text-paper-muted leading-[1.6]">${node.input}</span>`  : ''}
+                        ${node.output ? `<span class="font-mono text-[10.5px] uppercase tracking-wider text-paper-faint pt-0.5">Out</span><span class="text-[14px] text-paper-muted leading-[1.6]">${node.output}</span>` : ''}
+                    </div>
+                   </div>`
+                : '';
+
+            return `
+                <div class="font-medium text-paper-ink text-[16px]">${node.name}</div>
+                <div class="mt-1 mb-3 h-px bg-black/[0.07]"></div>
+                <p class="text-[15px] leading-[1.75] text-paper-ink/85">${node.detail}</p>
+
+                <div class="mt-3 pt-3 border-t border-black/[0.07]">
+                    <div class="font-mono text-[10.5px] uppercase tracking-wider text-paper-faint mb-2">연결 흐름</div>
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        ${prevChips}
+                        <span class="arch-flow-arr">→</span>
+                        <span class="arch-flow-chip arch-flow-current">${node.name}</span>
+                        <span class="arch-flow-arr">→</span>
+                        ${nextChips}
+                    </div>
+                </div>
+                ${techHtml}
+                ${ioHtml}
+            `;
+        }
+
+        function positionArchPopup(inspector, btn, popup) {
+            const layout   = inspector.querySelector('.arch-inspector-layout');
+            const nodesCol = inspector.querySelector('.arch-nodes-col');
+            if (!layout || !nodesCol || !btn || !popup) return;
+
+            popup.style.top = '0px';
+
+            const nodesH = nodesCol.offsetHeight;
+            const popupH = popup.scrollHeight;
+
+            // Layout grows only as much as the popup itself needs (not relTop+popupH)
+            const minH = Math.max(nodesH, popupH);
+            layout.style.minHeight = minH + 'px';
+
+            // Position popup at clicked node, clamped inside layout
+            const layoutRect = layout.getBoundingClientRect();
+            const btnRect    = btn.getBoundingClientRect();
+            const relTop     = btnRect.top - layoutRect.top;
+            const clampedTop = Math.min(Math.max(0, relTop), minH - popupH);
+            popup.style.top  = clampedTop + 'px';
+
+            // Arrow points at the actual button regardless of clamp
+            const arrow = popup.querySelector('.arch-popup-arrow');
+            if (arrow) {
+                const arrowTop = relTop - clampedTop + btn.offsetHeight / 2 - 5;
+                arrow.style.top = Math.max(8, arrowTop) + 'px';
+            }
+        }
+
+        window.selectArchNode = function(sectionId, nodeId) {
+            selectedArchNodeMap[sectionId] = nodeId;
+            const sec = portfolioSections.find((s) => s.id === sectionId);
+            if (!sec) return;
+
+            const inspector = document.getElementById(`arch-inspector-${sectionId}`);
+            if (!inspector) return;
+
+            const activeNode = sec.archNodes.find((n) => n.id === nodeId) || sec.archNodes[0];
+            const relatedIds = new Set([activeNode.id, ...(activeNode.prev || []), ...(activeNode.next || [])]);
+
+            // Update node buttons in-place
+            inspector.querySelectorAll('.arch-node-btn').forEach((btn) => {
+                const nid = btn.dataset.nodeId;
+                const isSelected = nid === activeNode.id;
+                const isRelated = !isSelected && relatedIds.has(nid);
+                const isDimmed = !relatedIds.has(nid);
+                btn.classList.toggle('is-selected', isSelected);
+                btn.classList.toggle('is-related', isRelated);
+                btn.classList.toggle('is-dimmed', isDimmed);
+                const stage = btn.querySelector('.arch-nd-stage');
+                const name  = btn.querySelector('.arch-nd-name');
+                const role  = btn.querySelector('.arch-nd-role');
+                if (stage) stage.className = `arch-nd-stage font-mono text-[11px] ${isSelected ? 'text-white/60' : 'text-black/30'}`;
+                if (name)  name.className  = `arch-nd-name text-[15px] font-medium mt-0.5 ${isSelected ? 'text-white' : 'text-black/50'}`;
+                if (role)  role.className  = `arch-nd-role text-[13.5px] mt-0.5 ${isSelected ? 'text-white/70' : 'text-black/30'}`;
+            });
+
+            // Slide popup to clicked node, crossfade content
+            const popup = inspector.querySelector('.arch-popup');
+            const btnEl = inspector.querySelector(`[data-node-id="${nodeId}"]`);
+            if (popup && btnEl) {
+                popup.dataset.node = activeNode.id;
+                positionArchPopup(inspector, btnEl, popup);
+                const inner = popup.querySelector('.arch-popup-inner');
+                if (inner) {
+                    inner.style.opacity = '0';
+                    setTimeout(() => {
+                        inner.innerHTML = archDetailInnerHtml(activeNode, sec.archNodes);
+                        inner.style.opacity = '1';
+                    }, 130);
+                }
+            }
+        };
+
+        function buildSectionBodyHtml(section) {
+            if (section.id === 'profile') {
+                return `
+                    <div class="mt-8 space-y-6">
+                        <div class="p-5 rounded-xl bg-[#F6F6F5] border border-black/[0.08]">
+                            <p class="font-mono text-[13px] uppercase tracking-wider text-paper-faint">Focus &amp; Philosophy</p>
+                            <p class="text-[21px] font-medium text-paper-ink mt-1.5">${section.leadQuote}</p>
+                            <p class="text-[16px] leading-[1.75] text-paper-muted mt-2.5">${section.summary}</p>
+                            <p class="text-[15.5px] font-medium text-paper-ink mt-3">
+                                “기술을 쓰는 것”에서 끝나지 않고, 왜 이 구조가 필요한지 설명할 수 있는 개발자를 지향합니다.
+                            </p>
+                        </div>
+
+                        <div>
+                            <p class="font-mono text-[13px] uppercase tracking-wider text-paper-faint mb-3">Education · Certification · Awards</p>
+                            <div class="divide-y divide-black/[0.08] border-y border-black/[0.08]">
+                                ${section.highlights.map((h) => `
+                                    <div class="py-4 flex flex-col sm:flex-row sm:items-baseline justify-between gap-2">
+                                        <div class="space-y-1 pr-4">
+                                            <div class="flex items-center gap-2.5">
+                                                <span class="font-mono text-[13px] px-2 py-0.5 rounded bg-[#F6F6F5] border border-black/10 text-paper-muted">${h.badge}</span>
+                                                <h3 class="text-[16.5px] font-medium text-paper-ink">${h.title}</h3>
+                                            </div>
+                                            <p class="text-[15px] leading-[1.65] text-paper-muted">${h.desc}</p>
+                                        </div>
+                                        <span class="font-mono text-[13.5px] text-paper-ink shrink-0">${h.meta}</span>
+                                    </div>
+                                `).join('')}
+                            </div>
+                        </div>
+
+                        <div class="p-5 rounded-xl border border-black/10 bg-white space-y-3">
+                            <p class="font-mono text-[13px] uppercase tracking-wider text-paper-faint">Let's Connect</p>
+                            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 py-1 text-[15.5px]">
+                                <span class="text-paper-muted font-mono text-[14px]">Email</span>
+                                <button type="button" onclick="copyEmailAddress('${section.contact.email}')" class="editorial-link text-paper-ink font-mono text-[15px] cursor-pointer text-left sm:text-right">
+                                    ${section.contact.email}
+                                </button>
+                            </div>
+                            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 py-1 text-[15.5px]">
+                                <span class="text-paper-muted font-mono text-[14px]">LinkedIn</span>
+                                <a href="${section.contact.linkedin}" target="_blank" rel="noopener noreferrer" class="editorial-link text-paper-ink font-mono text-[15px]">
+                                    ${section.contact.linkedinLabel} ↗
+                                </a>
+                            </div>
+                            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 py-1 text-[15.5px]">
+                                <span class="text-paper-muted font-mono text-[14px]">GitHub</span>
+                                <a href="${section.contact.github}" target="_blank" rel="noopener noreferrer" class="editorial-link text-paper-ink font-mono text-[15px]">
+                                    ${section.contact.githubLabel} ↗
+                                </a>
+                            </div>
+                        </div>
+
+                        <p class="text-[15.5px] leading-[1.75] text-paper-muted pt-2">
+                            ${section.closingStatement}
+                        </p>
+                    </div>
+                `;
+            }
+
+            let extraBlocks = '';
+
+            if (section.contributions) {
+                extraBlocks += `
+                    <div class="section-block">
+                        <div class="section-block__label">
+                            <span class="sb-dot"></span>
+                            <span class="sb-txt">What I Built</span>
+                        </div>
+                        <div class="flex flex-col gap-2.5">
+                            ${section.contributions.map((c) => `
+                                <div class="contrib-card">
+                                    <div class="contrib-num">${c.num}</div>
+                                    <div>
+                                        <h3 class="text-[15.5px] font-medium text-paper-ink">${c.title}</h3>
+                                        <p class="text-[14.5px] leading-[1.7] text-paper-muted mt-1">${c.body}</p>
+                                    </div>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                `;
+            }
+
+            if (section.decisions) {
+                extraBlocks += `
+                    <div class="section-block">
+                        <div class="section-block__label">
+                            <span class="sb-dot"></span>
+                            <span class="sb-txt">Engineering Decisions</span>
+                        </div>
+                        <div class="flex flex-col gap-2.5">
+                            ${section.decisions.map((d) => `
+                                <div class="decision-card">
+                                    <div class="decision-lead">→ Why</div>
+                                    <h3 class="text-[15.5px] font-medium text-paper-ink">${d.title}</h3>
+                                    <p class="text-[14.5px] leading-[1.7] text-paper-muted mt-1.5">${d.body}</p>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                `;
+            }
+
+            if (section.problemSolving) {
+                extraBlocks += `
+                    <div class="section-block">
+                        <div class="section-block__label">
+                            <span class="sb-dot"></span>
+                            <span class="sb-txt">Problem Solving</span>
+                        </div>
+                        <div class="flex flex-col gap-2.5">
+                            ${section.problemSolving.map((p) => `
+                                <div class="decision-card">
+                                    <div class="decision-lead">→ ${p.code}</div>
+                                    <h3 class="text-[15.5px] font-medium text-paper-ink">${p.title}</h3>
+                                    <p class="text-[14.5px] leading-[1.7] text-paper-muted mt-1.5">${p.body}</p>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                `;
+            }
+
+            if (section.stackGroups) {
+                extraBlocks += `
+                    <div class="section-block">
+                        <div class="section-block__label">
+                            <span class="sb-dot"></span>
+                            <span class="sb-txt">Tech Stack</span>
+                        </div>
+                        <div class="p-4 rounded-xl bg-white border border-black/10">
+                            <div class="stack-groups-wrap">
+                                ${section.stackGroups.map((sg) => `
+                                    <div class="stack-group-row">
+                                        <span class="stack-row-label">${sg.group}</span>
+                                        ${sg.items.map((it) => `<span class="stack-chip">${it}</span>`).join('')}
+                                    </div>
+                                `).join('')}
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }
+
+            if (section.troubleshooting) {
+                extraBlocks += `
+                    <div class="section-block">
+                        <div class="section-block__label">
+                            <span class="sb-dot"></span>
+                            <span class="sb-txt">Trouble&shy;shooting</span>
+                        </div>
+                        <div class="flex flex-col gap-2.5">
+                            ${section.troubleshooting.map((t) => `
+                                <div class="decision-card">
+                                    <div class="decision-lead">→ Issue</div>
+                                    <h3 class="text-[15.5px] font-medium text-paper-ink">${t.title}</h3>
+                                    <p class="text-[14.5px] leading-[1.7] text-paper-muted mt-1.5">${t.body}</p>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                `;
+            }
+
+            return `
+                <p class="mt-6 text-[17.5px] leading-[1.82] text-paper-ink/85">${section.overview}</p>
+                ${extraBlocks}
+                ${renderArchitectureInspector(section)}
+            `;
+        }
+
+        function renderDetailView(section) {
+            const idx = portfolioSections.findIndex((s) => s.id === section.id);
+            const prevSec = portfolioSections[(idx - 1 + portfolioSections.length) % portfolioSections.length];
+            const nextSec = portfolioSections[(idx + 1) % portfolioSections.length];
+
+            const hasImage = Boolean(section.customImage && section.customImage.trim());
+
+            detailContent.innerHTML = `
+                <div class="d-ent d-ent-1">
+                    <a href="#/" class="inline-flex items-center gap-1.5 font-mono text-[13.5px] text-paper-muted hover:text-paper-ink transition-colors">
+                        <span>←</span>
+                        <span>Back to Index</span>
+                    </a>
+                </div>
+
+                <div class="d-ent d-ent-2 mt-5" style="position: relative; overflow: visible;">
+                    <div class="detail-ghost-num">${section.index}</div>
+                    <div class="font-mono text-[11px] uppercase tracking-widest text-paper-faint">${section.period} &nbsp;·&nbsp; ${section.role}</div>
+                    <h1 class="text-[36px] sm:text-[48px] font-medium tracking-[-0.03em] text-paper-ink mt-2 leading-[1.08]">${section.title}</h1>
+                    <p class="text-[16.5px] text-paper-muted mt-3 leading-[1.65] max-w-[520px]">${section.subtitle}</p>
+                </div>
+
+                <div class="d-ent d-ent-3 detail-img-frame">
+                    ${hasImage
+                        ? `<img src="${escapeAttr(section.customImage)}" alt="${escapeAttr(section.title)}" class="w-full aspect-[16/10] object-cover block" />`
+                        : `<div class="aspect-[16/10]">${section.placeholderSvg}</div>`
+                    }
+                </div>
+
+                ${section.demoVideo ? `
+                <div class="d-ent d-ent-4 mt-5">
+                    <p class="font-mono text-[11px] uppercase tracking-widest text-paper-faint mb-2">Demo</p>
+                    <video
+                        class="w-full rounded-2xl border border-black/[0.09] bg-black block"
+                        controls
+                        preload="metadata"
+                        style="max-height: 480px;">
+                        <source src="${escapeAttr(section.demoVideo)}" type="video/mp4">
+                    </video>
+                </div>
+                ` : ''}
+
+                <div class="d-ent d-ent-4">
+                    ${buildSectionBodyHtml(section)}
+                </div>
+            `;
+
+            detailContent.style.setProperty('--project-accent', section.accent || '#111111');
+
+            // Position popup after layout is painted
+            if (section.archNodes && section.archNodes.length) {
+                requestAnimationFrame(() => {
+                    const inspector = detailContent.querySelector(`#arch-inspector-${section.id}`);
+                    if (!inspector) return;
+                    const selectedId = selectedArchNodeMap[section.id] || section.archNodes[0].id;
+                    const btn   = inspector.querySelector(`[data-node-id="${selectedId}"]`);
+                    const popup = inspector.querySelector('.arch-popup');
+                    if (btn && popup) {
+                        positionArchPopup(inspector, btn, popup);
+                        popup.style.opacity = '1';
+                        popup.classList.add('is-open');
+                    }
+                });
+            }
+
+            const prevBtn = document.getElementById('prevPageBtn');
+            const nextBtn = document.getElementById('nextPageBtn');
+            document.getElementById('prevPageLabel').textContent = prevSec.navTitle;
+            document.getElementById('nextPageLabel').textContent = nextSec.navTitle;
+            document.getElementById('prevPagePeriod').textContent = prevSec.period;
+            document.getElementById('nextPagePeriod').textContent = nextSec.period;
+
+            prevBtn.onclick = () => {
+                window.location.hash = prevSec.route;
+            };
+            nextBtn.onclick = () => {
+                window.location.hash = nextSec.route;
+            };
+        }
+
+        function renderAllContentView() {
+            allContentContainer.innerHTML = portfolioSections.map((sec) => `
+                <div class="pt-4 border-t border-black/10 first:border-t-0 first:pt-0">
+                    <div class="flex flex-wrap items-baseline justify-between gap-2">
+                        <div class="flex items-baseline gap-2.5">
+                            <span class="font-mono text-[14px] text-paper-faint">${sec.index}</span>
+                            <h2 class="text-[24px] font-medium text-paper-ink">${sec.title}</h2>
+                        </div>
+                        <div class="flex items-center gap-3 font-mono text-[13px] text-paper-muted">
+                            <span>${sec.period}</span>
+                            <a href="${sec.route}" class="editorial-link text-paper-ink">단독 페이지 ↗</a>
+                        </div>
+                    </div>
+                    <p class="text-[15.5px] text-paper-muted mt-1">${sec.subtitle} · <span class="text-paper-ink">${sec.role}</span></p>
+                    ${buildSectionBodyHtml(sec)}
+                </div>
+            `).join('');
+        }
+
+        window.copyEmailAddress = function(email) {
+            const textarea = document.createElement('textarea');
+            textarea.value = email;
+            textarea.setAttribute('readonly', '');
+            textarea.style.position = 'absolute';
+            textarea.style.left = '-9999px';
+            document.body.appendChild(textarea);
+            textarea.select();
+            try {
+                document.execCommand('copy');
+                showToast(`Copied ✓ · ${email}`);
+            } catch (err) {
+                showToast(email);
+            }
+            document.body.removeChild(textarea);
+        };
+
+        // =====================================================================
+        // 5. HASH ROUTER (#/, #/profile, #/yourconnect, #/little-boss, #/eco-mind, #/neul-bom, #/all)
+        // =====================================================================
+        function handleRouteChange() {
+            const hash = window.location.hash || '#/';
+
+            if (hash === '#/' || hash === '#') {
+                document.body.classList.remove('mode-detail', 'mode-all');
+                document.body.classList.add('mode-home');
+                homeView.classList.remove('hidden');
+                detailView.classList.add('hidden');
+                allContentView.classList.add('hidden');
+                computeGalleryBounds();
+                updateFluidFocusAndParallax();
+                updateSlideCounterAndThumb();
+                return;
+            }
+
+            homeView.classList.add('hidden');
+
+            if (hash === '#/all') {
+                document.body.classList.remove('mode-home', 'mode-detail');
+                document.body.classList.add('mode-all');
+                detailView.classList.add('hidden');
+                allContentView.classList.remove('hidden');
+                renderAllContentView();
+                window.scrollTo({ top: 0, behavior: 'instant' });
+                return;
+            }
+
+            const matched = portfolioSections.find((s) => s.route === hash);
+            document.body.classList.remove('mode-home', 'mode-all');
+            document.body.classList.add('mode-detail');
+            allContentView.classList.add('hidden');
+            detailView.classList.remove('hidden');
+            renderDetailView(matched || portfolioSections[0]);
+            window.scrollTo({ top: 0, behavior: 'instant' });
+        }
+
+        window.addEventListener('hashchange', handleRouteChange);
+
+        // =====================================================================
+        // 6. IMAGE EDITOR MODAL (UPLOAD OR SET CUSTOM IMAGE URL/PATH)
+        // =====================================================================
+        const imageEditorModal = document.getElementById('imageEditorModal');
+        const imageEditorList = document.getElementById('imageEditorList');
+
+        function openImageModal() {
+            pauseAutoFor(5000);
+            renderImageEditorRows();
+            imageEditorModal.classList.remove('hidden');
+            imageEditorModal.classList.add('flex');
+        }
+
+        function closeImageModal() {
+            imageEditorModal.classList.add('hidden');
+            imageEditorModal.classList.remove('flex');
+            autoElapsedMs = 0;
+            renderGalleryCards();
+            if (!isHomeActive()) {
+                handleRouteChange();
+            }
+        }
+
+        function renderImageEditorRows() {
+            imageEditorList.innerHTML = portfolioSections.map((sec) => {
+                const currentVal = sec.customImage || '';
+                return `
+                    <div class="p-4 rounded-xl bg-white border border-black/10 space-y-3">
+                        <div class="flex items-center justify-between gap-2">
+                            <div class="font-mono text-[14px] font-medium text-paper-ink">${sec.index} / ${sec.title}</div>
+                            <span class="font-mono text-[12px] text-paper-faint">16:10 Frame</span>
+                        </div>
+                        <div class="flex flex-col sm:flex-row gap-2.5">
+                            <input type="text"
+                                id="imgUrlInput-${sec.id}"
+                                value="${escapeAttr(currentVal)}"
+                                placeholder="./assets/${sec.id}.png 또는 https://..."
+                                onchange="updateCustomImageUrl('${sec.id}', this.value)"
+                                class="flex-1 px-3 py-1.5 text-[14.5px] font-mono rounded-lg border border-black/15 bg-[#FCFCFC] text-paper-ink focus:outline-none focus:border-black/40" />
+                            <label class="inline-flex items-center justify-center px-3 py-1.5 rounded-lg border border-black/15 bg-[#F6F6F5] hover:bg-black/[0.05] font-mono text-[13.5px] text-paper-ink cursor-pointer shrink-0">
+                                파일 선택
+                                <input type="file" accept="image/*" class="hidden" onchange="handleLocalImageFile(event, '${sec.id}')" />
+                            </label>
+                            ${currentVal ? `
+                                <button type="button" onclick="clearCustomImage('${sec.id}')" class="px-2.5 py-1.5 rounded-lg border border-black/10 font-mono text-[13px] text-paper-muted hover:text-paper-ink cursor-pointer shrink-0">
+                                    해제
+                                </button>
+                            ` : ''}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        window.updateCustomImageUrl = function(sectionId, value) {
+            const sec = portfolioSections.find((s) => s.id === sectionId);
+            if (!sec) return;
+            sec.customImage = value.trim();
+            saveImageOverrides();
+            renderGalleryCards();
+        };
+
+        window.clearCustomImage = function(sectionId) {
+            const sec = portfolioSections.find((s) => s.id === sectionId);
+            if (!sec) return;
+            sec.customImage = '';
+            saveImageOverrides();
+            renderImageEditorRows();
+            renderGalleryCards();
+        };
+
+        window.handleLocalImageFile = function(event, sectionId) {
+            const file = event.target.files && event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(loadEvent) {
+                const dataUrl = loadEvent.target && loadEvent.target.result;
+                if (typeof dataUrl !== 'string') return;
+                const sec = portfolioSections.find((s) => s.id === sectionId);
+                if (!sec) return;
+                sec.customImage = dataUrl;
+                saveImageOverrides();
+                renderImageEditorRows();
+                renderGalleryCards();
+                showToast(`${sec.title} 16:10 이미지 반영됨`);
+            };
+            reader.readAsDataURL(file);
+        };
+
+        document.getElementById('closeImageModalBtn').addEventListener('click', closeImageModal);
+        document.getElementById('doneImageModalBtn').addEventListener('click', closeImageModal);
+        document.getElementById('resetAllImagesBtn').addEventListener('click', () => {
+            portfolioSections.forEach((sec) => {
+                sec.customImage = '';
+            });
+            try {
+                localStorage.removeItem(STORAGE_KEY);
+            } catch (err) {
+                // ignore storage error
+            }
+            renderImageEditorRows();
+            renderGalleryCards();
+            showToast('기본 16:10 슬롯으로 초기화되었습니다');
+        });
+
+        imageEditorModal.addEventListener('click', (e) => {
+            if (e.target === imageEditorModal) {
+                closeImageModal();
+            }
+        });
+
+        // =====================================================================
+        // 7. INITIALIZATION
+        // =====================================================================
+        buildScrubRuler();
+        renderGalleryCards();
+        handleRouteChange();
+        requestAnimationFrame(galleryAnimationLoop);
+    </script>
+</body>
+</html>
