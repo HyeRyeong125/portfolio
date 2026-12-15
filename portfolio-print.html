@@ -131,6 +131,51 @@
             flex-shrink: 0;
         }
 
+        /* ── ARCH NODE CARDS ── */
+        .arch-nodes-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 1.8mm;
+            margin-bottom: 4mm;
+        }
+        .arch-nodes-grid.cols-4 {
+            grid-template-columns: repeat(4, 1fr);
+        }
+        .anc {
+            border: 0.5px solid var(--line);
+            border-radius: 5px;
+            padding: 1.8mm 2.5mm;
+            background: var(--surface);
+        }
+        .anc.is-core {
+            background: var(--accent, #111);
+            border-color: transparent;
+        }
+        .anc-stage {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 5.5pt;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            color: var(--faint);
+            margin-bottom: 0.8mm;
+            line-height: 1.3;
+        }
+        .anc.is-core .anc-stage { color: rgba(255,255,255,0.45); }
+        .anc-name {
+            font-size: 7pt;
+            font-weight: 600;
+            color: var(--ink);
+            line-height: 1.3;
+            margin-bottom: 0.6mm;
+        }
+        .anc.is-core .anc-name { color: #fff; }
+        .anc-role {
+            font-size: 6pt;
+            color: var(--muted);
+            line-height: 1.4;
+        }
+        .anc.is-core .anc-role { color: rgba(255,255,255,0.65); }
+
         /* ── DIVIDER ── */
         hr { border: none; border-top: 0.5px solid var(--line); margin: 4mm 0; }
 
@@ -489,19 +534,33 @@
     </div>
 
     <!-- 아키텍처 -->
-    <div class="label">Architecture Flow</div>
-    <div class="arch-flow">
-        <div class="arch-node">React 18 (SPA)</div>
-        <div class="arch-arr">→</div>
-        <div class="arch-node core">Django REST Framework</div>
-        <div class="arch-arr">→</div>
-        <div class="arch-node">SQLite</div>
-        <div class="arch-arr">&nbsp;/&nbsp;</div>
-        <div class="arch-node">Celery + Redis</div>
-        <div class="arch-arr">→</div>
-        <div class="arch-node">크롤러 (BS4 · Selenium)</div>
-        <div class="arch-arr">→</div>
-        <div class="arch-node">SQLite</div>
+    <div class="label">System Architecture</div>
+    <div class="arch-nodes-grid">
+        <div class="anc">
+            <div class="anc-stage">CLIENT</div>
+            <div class="anc-name">React 18 (SPA)</div>
+            <div class="anc-role">사용자 웹 인터페이스 · 스펙 필터 → DRF</div>
+        </div>
+        <div class="anc is-core">
+            <div class="anc-stage">API SERVER</div>
+            <div class="anc-name">Django REST Framework</div>
+            <div class="anc-role">REST API 인증 · JSON 응답 · Task 발행</div>
+        </div>
+        <div class="anc">
+            <div class="anc-stage">DATABASE</div>
+            <div class="anc-name">SQLite</div>
+            <div class="anc-role">채용 공고 · 사용자 데이터 · Django ORM</div>
+        </div>
+        <div class="anc">
+            <div class="anc-stage">ASYNC WORKER</div>
+            <div class="anc-name">Celery + Redis</div>
+            <div class="anc-role">비동기 크롤링 · 이메일 발송 분리</div>
+        </div>
+        <div class="anc">
+            <div class="anc-stage">DATA COLLECTION</div>
+            <div class="anc-name">크롤러 / BS4 &amp; JSON API</div>
+            <div class="anc-role">정적 HTML 파싱 · 사람인/잡코리아 API</div>
+        </div>
     </div>
 
     <hr>
@@ -601,19 +660,58 @@
         <span class="chip">boto3</span>
     </div>
 
-    <div class="label">Architecture Flow</div>
-    <div class="arch-flow">
-        <div class="arch-node">Client</div>
-        <div class="arch-arr">→</div>
-        <div class="arch-node">S3 Presigned PUT</div>
-        <div class="arch-arr">→</div>
-        <div class="arch-node">Lambda OCR + Textract</div>
-        <div class="arch-arr">→</div>
-        <div class="arch-node">Lambda AI + Bedrock</div>
-        <div class="arch-arr">→</div>
-        <div class="arch-node core">Lambda Executor</div>
-        <div class="arch-arr">→</div>
-        <div class="arch-node">DynamoDB · Calendar · SNS</div>
+    <div class="label">System Architecture</div>
+    <div class="arch-nodes-grid cols-4">
+        <div class="anc">
+            <div class="anc-stage">CLIENT</div>
+            <div class="anc-name">Client · 서류 업로드</div>
+            <div class="anc-role">S3 Presigned URL 직접 PUT</div>
+        </div>
+        <div class="anc">
+            <div class="anc-stage">STORAGE</div>
+            <div class="anc-name">Amazon S3</div>
+            <div class="anc-role">파일 저장 · Lambda 이벤트 트리거</div>
+        </div>
+        <div class="anc">
+            <div class="anc-stage">DATA PROCESSING</div>
+            <div class="anc-name">Lambda OCR</div>
+            <div class="anc-role">서류 전처리 · OCR 추출 파이프라인</div>
+        </div>
+        <div class="anc">
+            <div class="anc-stage">DATA PROCESSING</div>
+            <div class="anc-name">Amazon Textract</div>
+            <div class="anc-role">문자 인식 · 구조화 데이터 추출</div>
+        </div>
+        <div class="anc">
+            <div class="anc-stage">AI INTELLIGENCE</div>
+            <div class="anc-name">Lambda AI Analyzer</div>
+            <div class="anc-role">마감일 · 체크리스트 · 요약 가공</div>
+        </div>
+        <div class="anc">
+            <div class="anc-stage">AI INTELLIGENCE</div>
+            <div class="anc-name">Amazon Bedrock</div>
+            <div class="anc-role">생성형 LLM 서류 요약 · 핵심 정보 추출</div>
+        </div>
+        <div class="anc is-core">
+            <div class="anc-stage">ORCHESTRATION</div>
+            <div class="anc-name">Lambda Executor</div>
+            <div class="anc-role">결과 취합 · DB 저장 · Calendar · SNS</div>
+        </div>
+        <div class="anc">
+            <div class="anc-stage">DATABASE</div>
+            <div class="anc-name">DynamoDB</div>
+            <div class="anc-role">요약 결과 · 체크리스트 · NoSQL 저장</div>
+        </div>
+        <div class="anc">
+            <div class="anc-stage">CONNECTED SERVICE</div>
+            <div class="anc-name">Google Calendar</div>
+            <div class="anc-role">마감 일정 · OAuth 2.0 연동</div>
+        </div>
+        <div class="anc">
+            <div class="anc-stage">NOTIFICATION</div>
+            <div class="anc-name">SNS / SES</div>
+            <div class="anc-role">user_id FilterPolicy 개인화 알림</div>
+        </div>
     </div>
 
     <hr>
@@ -704,20 +802,33 @@
         <span class="chip">JavaScript</span>
     </div>
 
-    <div class="label">Architecture Flow</div>
-    <div class="arch-flow">
-        <div class="arch-node">Arduino Uno (CdS · 마이크 · 초음파 · 진동)</div>
-        <div class="arch-arr">→</div>
-        <div class="arch-node">PySerial</div>
-        <div class="arch-arr">→</div>
-        <div class="arch-node">MQTT (Mosquitto)</div>
-        <div class="arch-arr">→</div>
-        <div class="arch-node core">Flask REST API</div>
-        <div class="arch-arr">←</div>
-        <div class="arch-node">MediaPipe (시선 · 행동)</div>
-    </div>
-    <div style="font-size:7pt; color:var(--faint); font-family:'JetBrains Mono',monospace; margin-bottom:4mm; margin-top:-2mm;">
-        Flask → AI 집중도 분석 → HTML5/Canvas 맞춤 피드백 UI
+    <div class="label">System Architecture</div>
+    <div class="arch-nodes-grid">
+        <div class="anc">
+            <div class="anc-stage">HARDWARE / SENSORS</div>
+            <div class="anc-name">Arduino Uno · 센서 &amp; PySerial</div>
+            <div class="anc-role">CdS 조도 · 마이크/소음 · 초음파/진동 → USB-to-Serial</div>
+        </div>
+        <div class="anc">
+            <div class="anc-stage">VISION / GAZE</div>
+            <div class="anc-name">MediaPipe 시선/행동 트래킹</div>
+            <div class="anc-role">웹캠 영상 → 시선 좌표 · 행동 패턴 추출</div>
+        </div>
+        <div class="anc">
+            <div class="anc-stage">MESSAGE BROKER</div>
+            <div class="anc-name">MQTT (Mosquitto)</div>
+            <div class="anc-role">센서 데이터 발행 · 브로커 중계 → Flask</div>
+        </div>
+        <div class="anc is-core">
+            <div class="anc-stage">BACKEND SERVER</div>
+            <div class="anc-name">Flask REST API (Python 3.8+)</div>
+            <div class="anc-role">MQTT 수신 · 시선 분석 통합 · JSON API</div>
+        </div>
+        <div class="anc">
+            <div class="anc-stage">ANALYSIS &amp; CLIENT</div>
+            <div class="anc-name">AI 집중도 분석 · HTML5/Canvas</div>
+            <div class="anc-role">집중도 분석 결과 → 맞춤형 피드백 UI</div>
+        </div>
     </div>
 
     <hr>
@@ -823,19 +934,38 @@
         <span class="chip">Flutter · FCM</span>
     </div>
 
-    <div class="label">Architecture Flow</div>
-    <div class="arch-flow">
-        <div class="arch-node">RDS PostgreSQL</div>
-        <div class="arch-arr">→</div>
-        <div class="arch-node">Python Scheduler</div>
-        <div class="arch-arr">→</div>
-        <div class="arch-node core">FastAPI EC2 (STT·LLM·TTS)</div>
-        <div class="arch-arr">→</div>
-        <div class="arch-node">Amazon S3</div>
-        <div class="arch-arr">→</div>
-        <div class="arch-node">NumPy 분석 (4대 지표)</div>
-        <div class="arch-arr">→</div>
-        <div class="arch-node">Flutter + FCM</div>
+    <div class="label">System Architecture</div>
+    <div class="arch-nodes-grid">
+        <div class="anc">
+            <div class="anc-stage">DATABASE</div>
+            <div class="anc-name">RDS PostgreSQL</div>
+            <div class="anc-role">대상자 명부 · 통화 일정 · 동의 여부 저장</div>
+        </div>
+        <div class="anc">
+            <div class="anc-stage">CALL AUTOMATION</div>
+            <div class="anc-name">Python Scheduler · ClawOps API</div>
+            <div class="anc-role">60초 폴링 · 자동 발신 · 미응답 재발신</div>
+        </div>
+        <div class="anc is-core">
+            <div class="anc-stage">REAL-TIME LAYER</div>
+            <div class="anc-name">FastAPI EC2 — STT·LLM·TTS</div>
+            <div class="anc-role">CLOVA Speech → Studio → Prosody TTS 파이프라인</div>
+        </div>
+        <div class="anc">
+            <div class="anc-stage">STORAGE</div>
+            <div class="anc-name">Amazon S3</div>
+            <div class="anc-role">통화 녹음 아카이빙 · 비동기 분석 트리거</div>
+        </div>
+        <div class="anc">
+            <div class="anc-stage">CONTENT ANALYSIS</div>
+            <div class="anc-name">Python / NumPy — 4대 지표</div>
+            <div class="anc-role">에코 제거 · 발화비율·응답지연·부정표현·위험도</div>
+        </div>
+        <div class="anc">
+            <div class="anc-stage">CLIENT</div>
+            <div class="anc-name">Flutter App</div>
+            <div class="anc-role">어르신 UI · 보호자 대시보드 · FCM 알림</div>
+        </div>
     </div>
 
     <hr>
